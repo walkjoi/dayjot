@@ -4,10 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NoteWindowContent } from './note-window-content'
 
 const setWindowTitle = vi.hoisted(() => vi.fn())
-const appLock = vi.hoisted(() => ({ phase: 'unlocked' }))
 
 vi.mock('@/lib/windows/window-title', () => ({ setWindowTitle }))
-vi.mock('@/providers/app-lock-provider', () => ({ useAppLock: () => appLock }))
 vi.mock('@/providers/settings-provider', () => ({
   useSettings: () => ({ settings: { dateFormat: 'mdy' } }),
 }))
@@ -25,7 +23,6 @@ vi.mock('@/components/single-note-view', () => ({
 }))
 
 beforeEach(() => {
-  appLock.phase = 'unlocked'
   setWindowTitle.mockClear()
 })
 
@@ -35,11 +32,5 @@ describe('NoteWindowContent', () => {
   it('titles the OS window after its note', () => {
     render(<NoteWindowContent />)
     expect(setWindowTitle).toHaveBeenLastCalledWith('Private diary')
-  })
-
-  it.each(['pending', 'locked'])('keeps the note out of the title while %s', (phase) => {
-    appLock.phase = phase
-    render(<NoteWindowContent />)
-    expect(setWindowTitle).toHaveBeenLastCalledWith('DayJot')
   })
 })

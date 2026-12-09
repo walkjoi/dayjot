@@ -99,7 +99,6 @@ function renderPalette(query: string, context?: Partial<CommandContext>) {
     toggleContextPanel: vi.fn(),
     toggleFocusMode: vi.fn(),
     toggleNoteOutline: vi.fn(),
-    lockApp: vi.fn(),
     switchGraph: vi.fn(),
     timestampFormat: () => '- HH:mm ',
     generation: () => 1,
