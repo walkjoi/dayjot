@@ -15,7 +15,6 @@ import { isNativeMenuInstalled } from '@/lib/native-menu/menu'
 import { hasOpenModal } from '@/lib/open-modals'
 import { isMacosDesktop } from '@/lib/platform'
 import type { CommandContext } from '@/lib/commands/types'
-import { useAppLock } from '@/providers/app-lock-provider'
 import { useFocusedDailyDate } from '@/providers/focused-daily-provider'
 import { useGraph } from '@/providers/graph-provider'
 import { useNoteTemplates } from '@/providers/note-templates-provider'
@@ -176,7 +175,6 @@ export function useAppShortcuts(): CommandContext {
   const { openTemplatePicker, openTemplateCreate } = useNoteTemplates()
   const { toggleSidebar, toggleContextPanel, toggleFocusMode } = useSidebar()
   const { settings, updateSettingsWith } = useSettings()
-  const { phase: lockPhase, setupOpen: lockSetupOpen, requestLock } = useAppLock()
   const timestampFormatRef = useRef(settings.timestampFormat)
   useEffect(() => {
     timestampFormatRef.current = settings.timestampFormat
@@ -197,11 +195,6 @@ export function useAppShortcuts(): CommandContext {
   // keeps the listener stable across open/close renders.
   const shortcutsOpenRef = useRef(shortcutsOpen)
 
-  // The lock screen and the password step in front of it: this is the gate
-  // native menu items reach too, and no command may run behind either — even
-  // in the `pending` phase, before any lock dialog has mounted.
-  const lockOwnsWindowRef = useRef(lockPhase !== 'unlocked' || lockSetupOpen)
-
   // Read at run time, not captured: a command can fire long after the render
   // that created the context (palette open across an index rebuild, etc.).
   const generationRef = useRef<number | null>(graph?.generation ?? null)
@@ -212,7 +205,6 @@ export function useAppShortcuts(): CommandContext {
   const focusedDailyDateRef = useRef(focusedDailyDate)
   useEffect(() => {
     shortcutsOpenRef.current = shortcutsOpen
-    lockOwnsWindowRef.current = lockPhase !== 'unlocked' || lockSetupOpen
     generationRef.current = graph?.generation ?? null
     graphRootRef.current = graph?.root ?? null
     recentsRef.current = recents
@@ -245,7 +237,6 @@ export function useAppShortcuts(): CommandContext {
       // through the provider so a stale render can't undo a racing update.
       toggleNoteOutline: () =>
         updateSettingsWith((current) => ({ editorShowOutline: !current.editorShowOutline })),
-      lockApp: requestLock,
       switchGraph: (index) => {
         const recent = recentsRef.current[index]
         if (recent === undefined || recent.root === graphRootRef.current) {
@@ -275,7 +266,6 @@ export function useAppShortcuts(): CommandContext {
       toggleContextPanel,
       toggleFocusMode,
       updateSettingsWith,
-      requestLock,
     ],
   )
 
@@ -283,9 +273,6 @@ export function useAppShortcuts(): CommandContext {
     // The one guarded entry point for app commands, shared by keystrokes and
     // native menu activations. Returns whether the command was handled.
     function triggerCommand(id: string): boolean {
-      if (lockOwnsWindowRef.current) {
-        return false
-      }
       if (shortcutsOpenRef.current) {
         // The cheat-sheet is modal: nothing may navigate behind it, but the
         // command that opened it closes it again.

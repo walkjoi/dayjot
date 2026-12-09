@@ -6,14 +6,12 @@
 //! primitive it exposes. Each module wires one capability:
 //! [`fs`] (graph file IO), [`db`] (SQLite index), [`watcher`] (file events),
 //! [`recents`] (recent-graphs store), [`settings`] (user settings store),
-//! [`secrets`] (OS keychain), [`app_lock`] (the password screen's gate),
-//! [`git`] (backup/sync primitives),
+//! [`secrets`] (OS keychain), [`git`] (backup/sync primitives),
 //! [`capture`] (link-capture inbox + native-messaging host plumbing),
 //! [`calendar`] (read-only Apple Calendar access),
 //! [`contacts`] (live Apple Contacts lookups),
 //! [`error`] (the shared error contract).
 
-mod app_lock;
 mod calendar;
 mod capture;
 mod conflict;
@@ -154,7 +152,6 @@ pub fn run() {
         .manage(db::IndexState::default())
         .manage(watcher::WatcherState::default())
         .manage(quit::QuitState::default())
-        .manage(app_lock::AppLock::load())
         .manage(windows::WindowInit::default())
         .invoke_handler(tauri::generate_handler![
             app_version,
@@ -190,13 +187,6 @@ pub fn run() {
             secrets::secret_set,
             secrets::secret_get,
             secrets::secret_delete,
-            app_lock::app_lock_status,
-            app_lock::app_lock_lock,
-            app_lock::app_lock_unlock,
-            app_lock::app_lock_set_password,
-            app_lock::app_lock_remove_password,
-            app_lock::app_lock_set_idle_timeout,
-            app_lock::app_lock_record_activity,
             db::index_open,
             db::index_apply,
             db::index_apply_batch,
@@ -250,7 +240,6 @@ pub fn run() {
             // visibility from an older build.
             tauri::RunEvent::Ready => {
                 quit::install(app);
-                app_lock::watch_idle(app);
                 windows::surface_main_window(app);
             }
             // Clicking the Dock icon is macOS's recovery path when an app has
