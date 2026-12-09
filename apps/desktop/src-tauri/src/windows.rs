@@ -65,8 +65,8 @@ const WINDOW_NAVIGATE_EVENT: &str = "window:navigate";
 /// Window properties that survive a desktop restart.
 ///
 /// Visibility is intentionally absent. The main window starts hidden while
-/// geometry restores, and shutdown or updater relaunches can otherwise persist
-/// that temporary state and leave every subsequent launch hidden.
+/// geometry restores, and a shutdown can otherwise persist that temporary
+/// state and leave every subsequent launch hidden.
 pub(crate) fn restorable_window_state_flags() -> tauri_plugin_window_state::StateFlags {
     use tauri_plugin_window_state::StateFlags;
 

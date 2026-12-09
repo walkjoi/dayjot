@@ -28,12 +28,5 @@
         "embedded.provisionprofile": null
       }
     }
-  },
-  "plugins": {
-    "updater": {
-      "endpoints": [
-        "https://github.com/walkjoi/dayjot/releases/download/updater-dev-noop/latest.json"
-      ]
-    }
   }
 }

@@ -3,7 +3,6 @@ import { hasBridge, subscribeNoteMoved } from '@dayjot/core'
 import { App } from '@/app'
 import { followHealedMove } from '@/editor/move-note'
 import { OperationsStatus } from '@/components/operations-status'
-import { UpdateToast } from '@/components/update-toast'
 import { Toaster } from '@/components/ui/sonner'
 import { WindowDragRegion } from '@/components/window-drag-region'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -12,12 +11,8 @@ import { startDeepLinkListener } from '@/lib/deep-links/intake'
 import { trackSubscriptions } from '@/lib/subscriptions'
 import { GraphProvider } from '@/providers/graph-provider'
 import { SidebarWidthEffect } from '@/providers/sidebar-width'
-import { UpdateProvider } from '@/providers/update-provider'
 
-/**
- * The app's surface tree: auto-update checks, the titlebar drag region, and
- * the graph chooser/workspace app.
- */
+/** The app's surface tree: the titlebar drag region and the graph chooser/workspace app. */
 export function DesktopRoot(): ReactElement {
   // Deep-link intake starts with the surface, not the workspace: a
   // `dayjot://` URL that launched the app (or arrived on the graph chooser)
@@ -52,17 +47,14 @@ export function DesktopRoot(): ReactElement {
   }, [])
 
   return (
-    <UpdateProvider>
-      <GraphProvider>
-        <TooltipProvider>
-          <SidebarWidthEffect />
-          <WindowDragRegion />
-          <App />
-          <Toaster />
-          <OperationsStatus />
-          <UpdateToast />
-        </TooltipProvider>
-      </GraphProvider>
-    </UpdateProvider>
+    <GraphProvider>
+      <TooltipProvider>
+        <SidebarWidthEffect />
+        <WindowDragRegion />
+        <App />
+        <Toaster />
+        <OperationsStatus />
+      </TooltipProvider>
+    </GraphProvider>
   )
 }

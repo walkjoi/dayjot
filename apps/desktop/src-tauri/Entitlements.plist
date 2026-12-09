@@ -1,18 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Applied at codesign time (bundle.macOS.entitlements). The release build
-     signs with the hardened runtime, which blocks microphone capture unless
-     notarized builds. -->
+<!-- Applied at codesign time (bundle.macOS.entitlements), so only to builds
+     signed with a signing identity. Signed builds run under the hardened
+     runtime, which blocks each API below unless it is entitled. -->
 <plist version="1.0">
 <dict>
 	<!-- Read-only Apple Calendar access for the daily-note events panel
 	     (src/calendar.rs); without it the hardened runtime blocks EventKit
-	     in notarized builds. -->
+	     in signed builds. -->
 	<key>com.apple.security.personal-information.calendars</key>
 	<true/>
 	<!-- Apple Contacts integration: read-only CNContactStore lookups for
 	     person notes. Without this the hardened runtime blocks the contacts
-	     permission prompt in notarized builds. -->
+	     permission prompt in signed builds. -->
 	<key>com.apple.security.personal-information.addressbook</key>
 	<true/>
 	<!-- iCloud Drive document sync (Plan 21). These are *restricted*

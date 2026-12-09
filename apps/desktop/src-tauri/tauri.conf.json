@@ -30,12 +30,6 @@
       "desktop": {
         "schemes": ["dayjot"]
       }
-    },
-    "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDREQ0RBRkJBN0ZDODdDMzkKUldRNWZNaC91cS9OVFhtTHdrSWVOV3p2cEdhc3RZbmtXM0g0bnpxUnZXVjlQMjZRNXFlWUdPNWMK",
-      "endpoints": [
-        "https://github.com/walkjoi/dayjot/releases/download/updater-beta/latest.json"
-      ]
     }
   },
   "bundle": {

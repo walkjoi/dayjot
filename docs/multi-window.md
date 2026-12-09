@@ -40,7 +40,7 @@ single-window.
 | Index writer (reconcile → subscribe → watch)      | ✓ | — |
 | Git backup + iCloud controllers                   | ✓ | — |
 | Capture drain and enrichment | ✓ | — |
-| Update checks, OS deep-link intake                | ✓ | — |
+| OS deep-link intake                               | ✓ | — |
 | Graph management (open / switch / delete)         | ✓ | refused |
 
 The gate is structural: singleton mounts go through `useMainWindowEffect`

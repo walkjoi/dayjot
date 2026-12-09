@@ -49,21 +49,13 @@ Drawn from the product docs — read [docs/product.md](docs/product.md) and
 ### Development workflow
 
 Development happens on `master` (the only long-lived branch); branch from it and
-target it with PRs. release-please keeps a beta and a stable Release PR open side by
-side; merging one publishes that channel. Between stable releases the version carries
-a prerelease suffix (`0.7.0-beta.3`), which the release pipeline publishes as GitHub
-pre-releases. See [docs/macos-distribution.md](docs/macos-distribution.md).
+target it with PRs. DayJot publishes no releases: the app is built locally with
+`pnpm tauri build --bundles app` (unsigned, for this Mac).
 
 PR titles must be conventional commits (`feat:` / `fix:` / `chore:` …, enforced by
-CI). The title becomes the squash-commit message, drives the release-please version
-bump, and — for `feat`/`fix` — is the user-facing changelog entry, so write it
-as behavior, not implementation. Do not use `feat!:` or `BREAKING CHANGE:` footers;
-see [CONTRIBUTING.md](CONTRIBUTING.md).
-
-The app version lives solely in `apps/desktop/package.json`, maintained by
-release-please through Release PRs. Never hand-edit that version, the changelogs
-(`apps/desktop/CHANGELOG.md`, `apps/desktop/CHANGELOG.beta.md`), or the manifests
-under `.github/release-please/`.
+CI). The title becomes the squash-commit message, so write it as behavior, not
+implementation. Do not use `feat!:` or `BREAKING CHANGE:` footers; see
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 1. Make your changes
 2. Run typecheck (`pnpm typecheck`)
@@ -172,9 +164,7 @@ pnpm dev              # turbo dev across packages (Vite on http://localhost:1420
 pnpm tauri dev        # Full Tauri app with hot reload (stages the CLI sidecar first)
 pnpm tauri:dev        # `pnpm tauri dev` with the dev overlay → the "DayJot Dev" flavor (green icon, own identifier; coexists with DayJot / DayJot Beta)
 pnpm build            # turbo build pipeline → apps/desktop/dist/
-pnpm tauri build      # Native app bundle, incl. the dayjot CLI sidecar
-pnpm release:macos    # Signed + notarized macOS build for distribution (docs/macos-distribution.md)
-pnpm release:macos publish  # The above, then fill and undraft the release-please draft release
+pnpm tauri build --bundles app  # Unsigned DayJot.app for this Mac, incl. the dayjot CLI sidecar
 ```
 
 # Code Conventions

@@ -22,12 +22,5 @@
       "icons-beta/128x128@2x.png",
       "icons-beta/icon.icns"
     ]
-  },
-  "plugins": {
-    "updater": {
-      "endpoints": [
-        "https://github.com/walkjoi/dayjot/releases/download/updater-beta/latest.json"
-      ]
-    }
   }
 }
