@@ -115,26 +115,21 @@ pub fn run() {
     // and the frontend consumes URLs through `onOpenUrl`.
     let builder = builder.plugin(tauri_plugin_deep_link::init());
 
-    // Updates verify against the minisign pubkey in tauri.conf.json
-    // (`plugins.updater`), and `process` provides the post-install relaunch.
     // The main window starts hidden (`visible: false` in tauri.conf.json) so
     // the window-state plugin can restore its geometry before first paint —
-    // avoiding a visible jump. Visibility is deliberately not persistent:
-    // shutdown and updater relaunches can observe a transiently hidden
-    // window, which must not suppress every later launch. The Ready event
-    // reveals the restored window below.
-    let builder = builder
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_process::init())
-        .plugin(
-            // Note windows are excluded from state tracking: they cascade
-            // fresh from their opener, and their content-hashed labels would
-            // otherwise accrete in the state file forever.
-            tauri_plugin_window_state::Builder::default()
-                .with_state_flags(windows::restorable_window_state_flags())
-                .with_filter(|label| !label.starts_with(windows::NOTE_WINDOW_PREFIX))
-                .build(),
-        );
+    // avoiding a visible jump. Visibility is deliberately not persistent: a
+    // shutdown can observe a transiently hidden window, which must not
+    // suppress every later launch. The Ready event reveals the restored window
+    // below.
+    let builder = builder.plugin(
+        // Note windows are excluded from state tracking: they cascade fresh
+        // from their opener, and their content-hashed labels would otherwise
+        // accrete in the state file forever.
+        tauri_plugin_window_state::Builder::default()
+            .with_state_flags(windows::restorable_window_state_flags())
+            .with_filter(|label| !label.starts_with(windows::NOTE_WINDOW_PREFIX))
+            .build(),
+    );
 
     builder
         // Serves note images (`assets/…`) to the webview. Registered as an

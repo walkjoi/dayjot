@@ -4,7 +4,7 @@ import { isMainWindow } from '@/lib/windows/window-role'
 /**
  * `useEffect` that runs only in the MAIN window — the mount point for every
  * app-wide singleton: sync/backup and iCloud controllers, the capture drain,
- * update checks, the OS deep-link intake. A secondary note window mounting a
+ * the OS deep-link intake. A secondary note window mounting a
  * second instance would double-run capture passes, git work, and index
  * writes, so new background controllers must come through here (or carry an
  * explicit `isMainWindow()` gate). The window-ownership rule itself is

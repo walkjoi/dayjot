@@ -26,22 +26,15 @@ cargo test        # from apps/desktop/src-tauri, if you touched Rust
 
 PR titles must follow [Conventional Commits](https://www.conventionalcommits.org)
 — CI enforces the format. The repo squash-merges, so your PR title becomes the
-commit message and, for `feat`/`fix`, the user-facing changelog entry.
+commit message.
 
-- `feat: …` — new behavior; bumps the minor version (of the next beta and stable).
-- `fix: …` — a fix; bumps the patch version (of the next beta and stable).
-- `docs:` / `chore:` / `ci:` / `test:` / `refactor:` / `build:` — no release,
-  no changelog entry.
+- `feat: …` — new behavior.
+- `fix: …` — a fix.
+- `docs:` / `chore:` / `ci:` / `test:` / `refactor:` / `build:` — everything else.
 - DayJot is an app, not a library: `feat!:` and `BREAKING CHANGE:` footers are
-  not used (CI rejects `!`). Going 1.0 someday is a product decision: set a
-  one-time `release-as` in the release-please configs so the Release PRs offer
-  `1.0.0-beta.N` and `1.0.0`, then drop it once both have merged.
+  not used (CI rejects `!`).
 - Write the title as user-visible behavior (`fix: keep the daily caret in view
   on long notes`), not implementation detail.
-- The changelog is scoped to `apps/desktop/`: a change that should appear in it
-  must touch that directory. Core changes usually ship alongside their
-  desktop-side counterpart; a pure `packages/core` fix that lands alone still
-  ships in the next release, it just gets no changelog line.
 - GitHub's Revert button writes `Revert "…"`; retitle it to `revert: …`.
 
 ## Where code goes

@@ -13,7 +13,6 @@
     "lint:fix": "oxlint --fix apps packages",
     "check": "pnpm typecheck && pnpm lint",
     "tauri": "pnpm --filter @dayjot/desktop tauri",
-    "release:macos": "pnpm --filter @dayjot/desktop release:macos",
     "tauri:dev": "pnpm --filter @dayjot/desktop tauri:dev",
     "tauri:build:dev": "pnpm --filter @dayjot/desktop tauri:build:dev",
     "tauri:build:beta": "pnpm --filter @dayjot/desktop tauri:build:beta"

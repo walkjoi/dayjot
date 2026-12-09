@@ -23,7 +23,7 @@ type SaveState =
   | { phase: 'held'; result: FlushResult }
   | { phase: 'failed'; message: string }
 
-const RELEASES_URL = 'https://github.com/walkjoi/dayjot/releases/latest'
+const BUILD_FROM_SOURCE_URL = 'https://github.com/walkjoi/dayjot#building-from-source'
 
 function holdMessage(result: FlushResult): string {
   switch (result.holdReason) {
@@ -177,8 +177,8 @@ export function CapturePopup(): ReactElement {
         <p className="text-xs text-text-muted">
           {holdMessage(save.result)}{' '}
           {save.result.holdReason === 'no-host' ? (
-            <a href={RELEASES_URL} target="_blank" rel="noreferrer" className="text-accent underline">
-              Download DayJot
+            <a href={BUILD_FROM_SOURCE_URL} target="_blank" rel="noreferrer" className="text-accent underline">
+              Build DayJot
             </a>
           ) : null}
         </p>

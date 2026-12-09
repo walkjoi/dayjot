@@ -27,7 +27,7 @@ export default defineConfig(async () => ({
   },
 
   // Expose the Tauri CLI's build-time TAURI_ENV_* vars (e.g. the target
-  // platform, which gates desktop-only surfaces like the updater).
+  // platform, which gates the iCloud graph options).
   envPrefix: ['VITE_', 'TAURI_ENV_'],
 
   // Vite options tailored for Tauri development, applied in `tauri dev`/`tauri build`.

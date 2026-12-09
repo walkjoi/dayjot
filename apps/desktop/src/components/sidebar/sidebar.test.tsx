@@ -14,7 +14,6 @@ import type { CommandContext } from '@/lib/commands/types'
 import type { NoteRoute, Route } from '@/routing/route'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { SidebarProvider } from '@/providers/sidebar-provider'
-import { UpdateProvider } from '@/providers/update-provider'
 import { RouterProvider } from '@/routing/router'
 
 const getPinnedNotes = vi.hoisted(() => vi.fn<() => Promise<PinnedNote[]>>(async () => []))
@@ -145,13 +144,11 @@ function renderSidebar(overrides?: Partial<CommandContext>, initialRoute?: Route
   const view = render(
     <TooltipProvider>
       <QueryClientProvider client={client}>
-        <UpdateProvider autoCheck={false}>
-          <RouterProvider initialRoute={initialRoute}>
-            <SidebarProvider>
-              <Sidebar graph={GRAPH} context={context} />
-            </SidebarProvider>
-          </RouterProvider>
-        </UpdateProvider>
+        <RouterProvider initialRoute={initialRoute}>
+          <SidebarProvider>
+            <Sidebar graph={GRAPH} context={context} />
+          </SidebarProvider>
+        </RouterProvider>
       </QueryClientProvider>
     </TooltipProvider>,
   )

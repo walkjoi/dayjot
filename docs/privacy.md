@@ -74,15 +74,6 @@ error-reporting SDK, and no diagnostics endpoint in any build. A crash is covere
 the operating system's own crash reporter (local to your machine), the same as any other
 native app.
 
-## Housekeeping calls
-
-- **Update check:** the packaged app fetches a release manifest (`latest.json`) from
-  this repository's GitHub Releases on launch and every six hours. Stable builds check
-  the latest stable release; beta builds check the beta feed. The app downloads the
-  update archive only when you ask it to install. No user data is sent; payloads are
-  verified against a public key compiled into the app before installing. Offline, the
-  check fails silently and the app carries on.
-
 ## Secrets
 
 The GitHub token lives in the **OS keychain only** — never in markdown, never in
@@ -95,7 +86,5 @@ The GitHub token lives in the **OS keychain only** — never in markdown, never 
 | Backup | Your git repository | Yes — including private notes | Yes (needs connecting) |
 | Publish to gist | GitHub Gists | Yes — one note, you chose it; private notes refused | — (per-note command) |
 | Capture page scrape | The site you captured | No | — (only after you capture) |
-| Update check | GitHub Releases | No | On in packaged builds |
 | Browser capture | Nowhere (local host on disk) | — (stays on your machine) | — (only when you capture) |
 | Contacts lookup | Nowhere (on-device OS store) | — (stays on your machine) | Yes (opt-in) |
-| Exception diagnostics | Sentry | No — messages and context are redacted | No (official releases) |

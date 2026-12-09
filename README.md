@@ -5,7 +5,6 @@
 Plain-file notes for Mac and iPhone: daily notes, wiki links, fast local
 search, and private git sync over your own Markdown. No accounts, no AI.
 
-[![Release](https://img.shields.io/github/v/release/walkjoi/dayjot)](https://github.com/walkjoi/dayjot/releases/latest)
 [![CI](https://github.com/walkjoi/dayjot/actions/workflows/ci.yml/badge.svg)](https://github.com/walkjoi/dayjot/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -43,23 +42,14 @@ maintained separately.
 
 ## Install
 
-1. **Install the Mac app.** Download the latest release for your Mac:
-   - **Stable:** [Apple silicon (M-series)](https://github.com/walkjoi/dayjot/releases/latest/download/DayJot_aarch64.dmg) · [Intel](https://github.com/walkjoi/dayjot/releases/latest/download/DayJot_x86_64.dmg)
-   - **Beta:** [Apple silicon (M-series)](https://github.com/walkjoi/dayjot/releases/download/updater-beta/DayJot.Beta_aarch64.dmg) · [Intel](https://github.com/walkjoi/dayjot/releases/download/updater-beta/DayJot.Beta_x86_64.dmg)
-
-   Releases produced by this repo's pipeline are signed, notarized, and
-   auto-updated from GitHub Releases (this requires your own Apple Developer
-   credentials — see [docs/macos-distribution.md](docs/macos-distribution.md)).
-   You can also [view all releases](https://github.com/walkjoi/dayjot/releases).
+1. **Build the Mac app.** DayJot publishes no downloads;
+   [build it from source](#building-from-source) and drag `DayJot.app` into
+   Applications.
 2. **Install the Chrome extension.** Build and load
    [the capture extension](apps/extension/README.md) from source to save the
    current page, selected text, screenshots, and optional page text from
    Chrome. (The Chrome Web Store carries the upstream Reflect Capture listing,
    which targets the Reflect app, not DayJot.)
-
-You can also [build from source](#building-from-source).
-
-See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 ## Your Notes Are Files
 
@@ -105,9 +95,12 @@ git clone https://github.com/walkjoi/dayjot.git
 cd dayjot
 corepack enable
 pnpm install
-pnpm tauri dev
-pnpm tauri build
+pnpm tauri dev                  # run the app in development
+pnpm tauri build --bundles app  # build DayJot.app for this Mac
 ```
+
+The app lands in `target/release/bundle/macos/DayJot.app`. It is not signed
+with a Developer ID or notarized, so it is meant for the Mac that built it.
 
 ## Project Layout
 
