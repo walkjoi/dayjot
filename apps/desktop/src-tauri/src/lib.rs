@@ -225,6 +225,7 @@ pub fn run() {
             git::git_fetch,
             git::git_merge_remote,
             git::git_push,
+            git::git_compact,
             quit::quit_confirm,
             windows::open_note_window,
             windows::window_bootstrap,

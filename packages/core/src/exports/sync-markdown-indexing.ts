@@ -5,6 +5,7 @@ export {
   gitFetch,
   gitMergeRemote,
   gitPush,
+  gitCompact,
   isDeviceFlowConfigured,
   githubAppInstallUrl,
   saveGithubAuth,

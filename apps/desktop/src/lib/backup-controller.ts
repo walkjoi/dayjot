@@ -9,6 +9,7 @@ import {
   getGithubToken,
   githubRemoteUrl,
   gitCommitAll,
+  gitCompact,
   gitDisconnect,
   gitSetup,
   gitStatus,
@@ -67,6 +68,12 @@ const RESUME_SYNC_DEDUPE_MS = 1500
  * deferring a commit, so it adds no commits while the user types.
  */
 const VISIBLE_PULL_INTERVAL_MS = 5 * 60_000
+
+/**
+ * How often to check whether Git history needs packing. The check only counts
+ * files; Rust packs once a few thousand have piled up, weeks apart.
+ */
+const COMPACT_CHECK_INTERVAL_MS = 10 * 60_000
 
 export interface BackupControllerOptions {
   graph: GraphInfo
@@ -230,6 +237,13 @@ export function createBackupController(options: BackupControllerOptions): Backup
     setBackupFlusher(async () => {
       await gitCommitAll('Update notes', generation)
     })
+    const compaction = setInterval(() => {
+      gitCompact(generation).catch((cause: unknown) => {
+        // Housekeeping: history is intact either way, and the next check retries.
+        console.error('packing git history failed:', cause)
+      })
+    }, COMPACT_CHECK_INTERVAL_MS)
+    domDisposers.push(() => clearInterval(compaction))
     return true
   }
 

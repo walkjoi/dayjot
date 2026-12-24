@@ -12,6 +12,7 @@ export {
   gitFetch,
   gitMergeRemote,
   gitPush,
+  gitCompact,
   gitStatusSchema,
   commitOutcomeSchema,
   remoteDeltaSchema,
