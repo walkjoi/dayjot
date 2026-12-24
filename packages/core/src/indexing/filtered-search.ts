@@ -4,8 +4,8 @@ import { db } from './db'
 import { literalSearchQuery, type ParsedSearchQuery } from './filter-query'
 import { resolveWikiTarget } from './queries'
 import { HIGHLIGHT_END, HIGHLIGHT_START } from './search'
-import { buildFtsMatch, buildTitleMatchSql } from './search-query'
-import { highlightTitle } from './title-highlight'
+import { buildFtsMatch, buildSubstringMatchSql, buildTitleMatchSql } from './search-query'
+import { highlightTerms, highlightTitle } from './title-highlight'
 
 /**
  * The one palette search (Plan 08): parsed filter tokens become composable
@@ -15,7 +15,8 @@ import { highlightTitle } from './title-highlight'
  * except terms in unsegmented scripts such as Japanese, which match anywhere:
  * FTS5's default `unicode61` tokenizer treats an uninterrupted title as one
  * token, so a shorter title query can never match it lexically
- * (`buildTitleMatchSql`). Free-text ranking promotes exact, prefix, then
+ * (`buildTitleMatchSql`). Bodies in those scripts get the same substring recall
+ * (`buildSubstringMatchSql`). Free-text ranking promotes exact, prefix, then
  * all-terms title matches ahead of body hits, followed by title-boosted bm25,
  * pinned, and recency. Filters may be empty — plain text search is the
  * degenerate case, so there is exactly one search path to keep correct.
@@ -271,6 +272,7 @@ export async function searchWithFilters(
   // The admission OR can't use an index, so the ranked path scans the
   // (filtered) notes table once per query — `instr` over titles is cheap at
   // graph scale, and the FTS pass stays a single MATCH.
+  const substringMatch = buildSubstringMatchSql(parsed.text)
   const lexicalDb = db.with(
     (cte) => cte('lexical').materialized(),
     (queryDb) =>
@@ -287,12 +289,20 @@ export async function searchWithFilters(
           sql<number>`bm25(search_fts, 0, 10.0, 1.0)`.as('rank'),
         ])
         .where(sql<boolean>`search_fts MATCH ${match}`),
+  ).with(
+    (cte) => cte('substring').materialized(),
+    (queryDb) =>
+      queryDb
+        .selectFrom('searchFts')
+        .select(['searchFts.path', substringMatch.excerpt.as('excerpt')])
+        .where(substringMatch.matches),
   )
   const filteredNotes = query.select('notes.titleKey').as('filteredNotes')
   const titleMatch = buildTitleMatchSql(sql.ref<string>('filteredNotes.titleKey'), parsed.text)
   let rankedQuery = lexicalDb
     .selectFrom(filteredNotes)
     .leftJoin('lexical', 'lexical.path', 'filteredNotes.path')
+    .leftJoin('substring', 'substring.path', 'filteredNotes.path')
     .select([
       'filteredNotes.path',
       'filteredNotes.title',
@@ -302,9 +312,10 @@ export async function searchWithFilters(
       'filteredNotes.isPinned',
       'lexical.ftsHighlightedTitle',
       'lexical.snippet',
+      'substring.excerpt',
     ])
     .where(
-      sql<boolean>`("lexical"."path" is not null or ${titleMatch.containsAllTerms})`,
+      sql<boolean>`("lexical"."path" is not null or "substring"."path" is not null or ${titleMatch.containsAllTerms})`,
     )
     .orderBy(titleMatch.rank)
     .orderBy(sql`coalesce("lexical"."rank", 0)`)
@@ -315,8 +326,9 @@ export async function searchWithFilters(
     rankedQuery = rankedQuery.limit(limit)
   }
   const rows = await rankedQuery.execute()
-  return rows.map(({ ftsHighlightedTitle, ...row }) => ({
+  return rows.map(({ ftsHighlightedTitle, excerpt, ...row }) => ({
     ...row,
+    snippet: row.snippet ?? (excerpt == null ? null : highlightTerms(excerpt, parsed.text)),
     highlightedTitle: highlightTitle(row.title, parsed.text, ftsHighlightedTitle),
     isPinned: row.isPinned !== 0,
   }))

@@ -14,7 +14,7 @@ import { addDaysIso, todayIso } from '@/lib/dates'
 import { runCopyDeepLink } from '@/lib/note-deep-link'
 import { insertTimestamp } from '@/lib/note-timestamp'
 import { commandKeybindingOverride } from './keybinding-overrides'
-import { runGistPublish } from '@/lib/note-gist'
+import { offerGistUnpublish, runGistPublish, runGistUnpublish } from '@/lib/note-gist'
 import { toggleNotePinned } from '@/lib/note-pin'
 import { toggleNotePrivate } from '@/lib/note-private'
 import { startOperation } from '@/lib/operations'
@@ -226,7 +226,9 @@ const APP_COMMANDS: AppCommand[] = [
       let wasPrivate = false
       try {
         wasPrivate = (await getNote(path))?.isPrivate ?? false
-        await toggleNotePrivate(path, generation)
+        if (await toggleNotePrivate(path, generation)) {
+          await offerGistUnpublish(path, generation)
+        }
       } catch (cause) {
         startOperation(wasPrivate ? 'Unlocking note' : 'Locking note').fail(errorMessage(cause))
       }
@@ -248,6 +250,21 @@ const APP_COMMANDS: AppCommand[] = [
         return
       }
       await runGistPublish(path, generation)
+    },
+  },
+  {
+    id: 'note.unpublishGist',
+    title: 'Stop sharing private link',
+    keywords: ['gist', 'github', 'unshare', 'unpublish', 'private link', 'delete'],
+    // Deletes the gist behind the link, so the address stops working for good.
+    // `runGistUnpublish` owns all feedback, a never-shared note included.
+    run: async (context) => {
+      const generation = context.generation()
+      const path = context.notePath()
+      if (generation === null || path === null) {
+        return
+      }
+      await runGistUnpublish(path, generation)
     },
   },
   {

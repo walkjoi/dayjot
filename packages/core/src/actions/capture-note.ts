@@ -3,7 +3,7 @@ import { isAppError } from '../errors'
 import { readNote } from '../graph/commands'
 import { hashContent } from '../indexing/hash'
 import { wikiLinkSafe } from '../markdown/edit'
-import { parseFrontmatter, splitFrontmatter, upsertFrontmatter } from '../markdown/frontmatter'
+import { isPrivateSource, upsertFrontmatter } from '../markdown/frontmatter'
 import type { Frontmatter } from '../markdown/model'
 import type { CaptureIdentity } from './capture-identity'
 import type { CaptureEnvelope } from './capture-envelope'
@@ -143,7 +143,7 @@ export async function noteSource(path: string, generation: number): Promise<stri
 }
 
 export function notePrivate(source: string): boolean {
-  return parseFrontmatter(splitFrontmatter(source).raw).data.private
+  return isPrivateSource(source)
 }
 
 export function metadataValue(text: string): string {

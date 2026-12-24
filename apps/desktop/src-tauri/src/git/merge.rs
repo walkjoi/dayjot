@@ -9,6 +9,9 @@
 //! has both parents). The indexer (Plan 12 core) detects the markers and flags
 //! the note `Needs review`.
 //!
+//! Before that, [`crate::conflict::committed`] settles the note conflicts that
+//! aren't real ones: lines both devices added, frontmatter keys each set.
+//!
 //! The markers are standard Git, with product labels instead of branch names:
 //!
 //! ```text
@@ -23,11 +26,15 @@ use std::fs;
 use std::path::Path;
 
 use git2::build::CheckoutBuilder;
-use git2::{Index, IndexEntry, MergeOptions, Repository};
+use git2::{AnnotatedCommit, Index, IndexEntry, MergeOptions, Repository};
 use serde::Serialize;
 
+use crate::conflict::committed::merge_committed;
+use crate::conflict::markers::contains_conflict_markers;
+use crate::conflict::Resolution;
 use crate::error::{AppError, AppResult};
 
+use super::interrupted;
 use super::repo::{current_branch, ensure_clean_state, open_existing, signature};
 
 /// Conflict-marker labels. "this device" is the local side, "other device"
@@ -103,6 +110,8 @@ fn side_of(entry: Option<IndexEntry>) -> Option<ConflictSide> {
 pub(super) fn merge_remote(root: &Path) -> AppResult<MergeOutcome> {
     let repo = open_existing(root)?;
     ensure_clean_state(&repo)?;
+    // Held to the end: no save may land between the checkout and the commit.
+    let _notes = crate::fs::lock_note_files();
     let branch = current_branch(&repo)?;
     let Ok(remote_oid) = repo.refname_to_id(&format!("refs/remotes/origin/{branch}")) else {
         // A brand-new (empty) backup repo has no remote branch until the
@@ -151,15 +160,7 @@ pub(super) fn merge_remote(root: &Path) -> AppResult<MergeOutcome> {
         });
     }
 
-    let mut merge_opts = MergeOptions::new();
-    let mut checkout = CheckoutBuilder::new();
-    checkout
-        .allow_conflicts(true)
-        .conflict_style_merge(true)
-        .our_label(OUR_LABEL)
-        .their_label(THEIR_LABEL);
-    repo.merge(&[&annotated], Some(&mut merge_opts), Some(&mut checkout))
-        .map_err(local_edit_blocks_pull)?;
+    start_merge(&repo, &annotated)?;
 
     // From here the repo carries MERGE_* state; a failure that leaves it
     // behind would trip `ensure_clean_state` on every later cycle and wedge
@@ -169,6 +170,7 @@ pub(super) fn merge_remote(root: &Path) -> AppResult<MergeOutcome> {
     if result.is_err() {
         let _ = repo.cleanup_state();
     }
+    interrupted::end(&repo);
     let (conflicted_paths, changed_files) = result?;
 
     let kind = if conflicted_paths.is_empty() {
@@ -180,6 +182,29 @@ pub(super) fn merge_remote(root: &Path) -> AppResult<MergeOutcome> {
         kind,
         conflicted_paths,
         changed_files,
+    })
+}
+
+/// The first half of a merge: write the merged files, conflicts as markers.
+/// The repository is mid-merge when this returns, and [`complete_merge`] ends
+/// that; `interrupted` undoes it if the app dies in between.
+pub(super) fn start_merge(repo: &Repository, remote: &AnnotatedCommit) -> AppResult<()> {
+    let mut checkout = CheckoutBuilder::new();
+    checkout
+        .allow_conflicts(true)
+        .conflict_style_merge(true)
+        .our_label(OUR_LABEL)
+        .their_label(THEIR_LABEL);
+    interrupted::begin(repo, remote.id())?;
+    // libgit2 clears its own merge state when this fails.
+    repo.merge(
+        &[remote],
+        Some(&mut MergeOptions::new()),
+        Some(&mut checkout),
+    )
+    .map_err(|err| {
+        interrupted::end(repo);
+        local_edit_blocks_pull(err)
     })
 }
 
@@ -281,6 +306,8 @@ fn stamp_modified_times(root: &Path, changes: &mut [ChangedFile]) {
 
 /// Turn every index conflict into committed working-tree content:
 ///
+/// - **note vs note** — merge what only looks like a conflict (see
+///   [`merge_note`]);
 /// - **text vs text** — the merge checkout already wrote labeled markers into
 ///   the file; stage it as-is (the user resolves by editing the note);
 /// - **edit vs delete** — keep the edited version, never silently delete;
@@ -311,7 +338,11 @@ fn resolve_conflicts(repo: &Repository, root: &Path, index: &mut Index) -> AppRe
     for conflict in conflicts {
         match (conflict.our, conflict.their) {
             (Some(our), Some(their)) => {
-                conflicted_paths.extend(resolve_both_edited(repo, root, index, our, their)?);
+                if merge_note(repo, root, conflict.ancestor.as_ref(), &our, &their)? {
+                    index.add_path(Path::new(&our.path))?;
+                } else {
+                    conflicted_paths.extend(resolve_both_edited(repo, root, index, our, their)?);
+                }
             }
             (Some(edited), None) | (None, Some(edited)) => {
                 conflicted_paths.push(resolve_edit_vs_delete(repo, root, index, edited)?);
@@ -324,6 +355,47 @@ fn resolve_conflicts(repo: &Repository, root: &Path, index: &mut Index) -> AppRe
         }
     }
     Ok(conflicted_paths)
+}
+
+/// Merge a note both devices changed, by meaning rather than by line. True when
+/// the file now holds a clean result; false when it still needs review, with
+/// markers in it. Only the marker file the merge checkout just wrote is ever
+/// replaced: if the user saved over it meanwhile, their content stands.
+fn merge_note(
+    repo: &Repository,
+    root: &Path,
+    ancestor: Option<&ConflictSide>,
+    our: &ConflictSide,
+    their: &ConflictSide,
+) -> AppResult<bool> {
+    if our.path != their.path || !our.path.ends_with(".md") {
+        return Ok(false);
+    }
+    let text = |side: &ConflictSide| -> AppResult<Option<String>> {
+        let blob = repo.find_blob(side.id)?;
+        Ok(std::str::from_utf8(blob.content()).ok().map(str::to_string))
+    };
+    let base = match ancestor {
+        Some(side) => match text(side)? {
+            Some(base) => Some(base),
+            None => return Ok(false),
+        },
+        None => None,
+    };
+    let (Some(ours), Some(theirs)) = (text(our)?, text(their)?) else {
+        return Ok(false);
+    };
+    let (content, clean) = match merge_committed(&our.path, base.as_deref(), &ours, &theirs)? {
+        Some(Resolution::Merged { content }) => (content, true),
+        Some(Resolution::Marked { content }) => (content, false),
+        Some(Resolution::AlreadyResolved) | None => return Ok(false),
+    };
+    let target = root.join(&our.path);
+    if !contains_conflict_markers(&fs::read_to_string(&target)?) {
+        return Ok(false);
+    }
+    crate::fs::atomic_write_bytes(root, &target, content.as_bytes())?;
+    Ok(clean)
 }
 
 /// Both sides changed the file. Text: the merge checkout already wrote the

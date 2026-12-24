@@ -292,6 +292,34 @@ fn search_finds_a_short_japanese_term_inside_a_title() {
     assert!(!multi_term.contains("notes/body-hit.md"));
 }
 
+/// A Chinese sentence is one FTS token, so body search falls back to a
+/// substring match; Latin terms in the same query keep their word boundaries.
+#[test]
+fn search_finds_a_chinese_word_inside_a_body_sentence() {
+    let fixture = graph();
+    fixture.write_note("notes/walk.md", "# Walk\n今天天气很好，下午去公园散步\n");
+    fixture.write_note("notes/trip.md", "# Plans\ntrip: 下个月去东京旅行\n");
+    fixture.write_note("notes/strip.md", "# Comics\nstriptease 东京\n");
+    fixture.write_note(
+        "notes/secret.md",
+        "---\nprivate: true\n---\n# Secret\n今天天气很好\n",
+    );
+    fixture.build_index();
+
+    let text = stdout(&dayjot(&fixture, &["search", "天气"]));
+    assert!(text.contains("notes/walk.md"), "{text}");
+    assert!(
+        text.contains("今天天气很好"),
+        "expected an excerpt:\n{text}"
+    );
+    assert!(!text.contains("notes/secret.md"), "{text}");
+    assert!(!text.contains("notes/trip.md"), "{text}");
+
+    let mixed = stdout(&dayjot(&fixture, &["search", "trip 东京"]));
+    assert!(mixed.contains("notes/trip.md"), "{mixed}");
+    assert!(!mixed.contains("notes/strip.md"), "{mixed}");
+}
+
 /// Title recall anchors space-delimited terms at word starts: `car` leads
 /// with the title-prefix note, still returns the body match, and never
 /// surfaces a mid-word title hit like `Oscar party plans`.
@@ -499,6 +527,25 @@ fn show_resolves_by_title_and_alias_without_an_index() {
         assert!(output.status.success(), "show {arg}: {}", stderr(&output));
         assert!(stdout(&output).contains("the plan"));
     }
+}
+
+/// A sync conflict inside the header makes its YAML unreadable; the note must
+/// stay private through every command that could print it.
+#[test]
+fn a_conflicted_private_note_stays_private() {
+    let fixture = graph();
+    let note = fixture.write_note("notes/a.md", "# Alpha\nsearchable text\n");
+    fixture.build_index();
+    let source = "---\n<<<<<<< this device\nprivate: true\nmood: 4\n=======\n\
+                  private: true\nmood: 2\n>>>>>>> other device\n---\n\
+                  # Alpha\nsearchable text\n";
+    fs::write(&note, source).unwrap();
+
+    let shown = dayjot(&fixture, &["show", "notes/a.md"]);
+    assert_eq!(shown.status.code(), Some(3));
+    assert_eq!(stdout(&shown), "");
+    let found = stdout(&dayjot(&fixture, &["search", "searchable"]));
+    assert!(!found.contains("notes/a.md"), "{found}");
 }
 
 #[test]

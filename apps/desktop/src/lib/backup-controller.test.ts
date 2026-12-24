@@ -142,6 +142,8 @@ function fakeBridge(options: FakeOptions = {}) {
             })
           }
           return null
+        case 'git_compact':
+          return { packed: 0 }
         case 'git_disconnect':
           status.remoteUrl = null
           return status
@@ -568,6 +570,55 @@ describe('createBackupController', () => {
 
     visibility.mockRestore()
     controller.dispose()
+  })
+
+  it('a window left visible pulls every five minutes — hidden or disposed, never', async () => {
+    const { calls } = fakeBridge()
+    const pulls = (): number => calls.filter((command) => command === 'git_fetch').length
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    vi.useFakeTimers()
+    const controller = createBackupController({ graph: GRAPH, indexGeneration: 1 })
+    try {
+      await controller.start()
+      await vi.advanceTimersByTimeAsync(4 * 60_000)
+      expect(pulls()).toBe(1) // the launch pull
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(pulls()).toBe(2)
+
+      visibility.mockReturnValue('hidden')
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
+      expect(pulls()).toBe(2)
+
+      visibility.mockReturnValue('visible')
+      controller.dispose()
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
+      expect(pulls()).toBe(2)
+    } finally {
+      vi.useRealTimers()
+      visibility.mockRestore()
+      controller.dispose()
+    }
+  })
+
+  it('checks for history to pack while running, backup or not, and stops on dispose', async () => {
+    for (const remoteUrl of ['https://github.com/alex/notes.git', null]) {
+      const { calls } = fakeBridge({ remoteUrl })
+      const checks = (): number => calls.filter((command) => command === 'git_compact').length
+      vi.useFakeTimers()
+      const controller = createBackupController({ graph: GRAPH, indexGeneration: 1 })
+      try {
+        await controller.start()
+        expect(checks()).toBe(0) // never in the way of launch
+        await vi.advanceTimersByTimeAsync(10 * 60_000)
+        expect(checks()).toBe(1)
+        controller.dispose()
+        await vi.advanceTimersByTimeAsync(60 * 60_000)
+        expect(checks()).toBe(1)
+      } finally {
+        vi.useRealTimers()
+        controller.dispose()
+      }
+    }
   })
 
   it('an edit backs up after 30s idle', async () => {

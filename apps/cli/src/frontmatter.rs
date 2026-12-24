@@ -153,6 +153,63 @@ pub fn parse_frontmatter(raw: Option<&str>) -> Frontmatter {
     }
 }
 
+/// True when `text` has a `private:` line whose value isn't an explicit "no".
+fn mentions_private(text: &str) -> bool {
+    text.lines().any(|line| {
+        let Some((key, value)) = line.split_once(':') else {
+            return false;
+        };
+        if !matches!(
+            key.trim_matches([' ', '\t']),
+            "private" | "\"private\"" | "'private'"
+        ) {
+            return false;
+        }
+        let comment_at = value
+            .char_indices()
+            .find(|&(at, ch)| ch == '#' && (at == 0 || value[..at].ends_with(char::is_whitespace)))
+            .map_or(value.len(), |(at, _)| at);
+        let value = value[..comment_at].trim();
+        let bare = ['"', '\'']
+            .iter()
+            .find_map(|&quote| value.strip_prefix(quote)?.strip_suffix(quote))
+            .unwrap_or(value);
+        !matches!(
+            bare.trim().to_lowercase().as_str(),
+            "" | "false" | "no" | "off" | "0" | "null" | "~"
+        )
+    })
+}
+
+/// The `private` flag, failing closed — the twin of `privateFlag`
+/// (`frontmatter.ts`). When a sync conflict or a hand edit leaves the header
+/// unreadable (broken YAML, a fence that is never closed, or conflict markers
+/// ahead of the fence), a `private:` line in it still counts.
+pub fn is_private_source(source: &str) -> bool {
+    match split_frontmatter(source).raw {
+        Some(raw) => {
+            // The TS parser rejects duplicate keys; this one keeps the last.
+            let duplicated = raw
+                .lines()
+                .filter(|line| line.split(':').next().map(str::trim_end) == Some("private"))
+                .count()
+                > 1;
+            let readable = raw.trim().is_empty()
+                || !duplicated
+                    && Yaml::load_from_str(raw).is_ok_and(|documents| {
+                        documents
+                            .first()
+                            .is_some_and(|document| document.is_mapping())
+                    });
+            parse_frontmatter(Some(raw)).private || (!readable && mentions_private(raw))
+        }
+        None => {
+            (fence_line_len(source).is_some() || source.starts_with("<<<<<<< "))
+                && mentions_private(source)
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

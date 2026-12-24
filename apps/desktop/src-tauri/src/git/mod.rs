@@ -17,6 +17,8 @@
 
 mod commit;
 mod commit_message;
+mod compact;
+mod interrupted;
 mod merge;
 mod remote;
 mod repo;
@@ -32,6 +34,7 @@ use crate::error::{AppError, AppResult};
 use crate::fs::GraphState;
 
 use self::commit::CommitOutcome;
+use self::compact::CompactOutcome;
 use self::merge::MergeOutcome;
 pub(crate) use self::merge::{OUR_LABEL, THEIR_LABEL};
 use self::remote::{PushOutcome, RemoteDelta};
@@ -209,4 +212,15 @@ pub async fn git_push(
 ) -> AppResult<PushOutcome> {
     let root = crate::fs::root_for_generation(&state, generation)?;
     run_blocking(move || remote::push(&root, token)).await
+}
+
+/// Pack the loose objects commits leave behind, once there are enough of them
+/// to matter. See [`compact`]; safe to run while other git commands do.
+#[tauri::command]
+pub async fn git_compact(
+    generation: u64,
+    state: State<'_, GraphState>,
+) -> AppResult<CompactOutcome> {
+    let root = crate::fs::root_for_generation(&state, generation)?;
+    run_blocking(move || compact::compact(&root, compact::MIN_LOOSE_OBJECTS)).await
 }

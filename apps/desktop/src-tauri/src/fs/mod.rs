@@ -262,6 +262,71 @@ pub fn note_write(
     atomic_write(&root, &resolve(&root, &path)?, &contents)
 }
 
+/// Result of [`note_save`].
+#[derive(Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum NoteSaveOutcome {
+    #[serde(rename_all = "camelCase")]
+    Saved { modified_ms: Option<u64> },
+    /// The file no longer holds what the caller last saw. Nothing was written;
+    /// `content` is what it holds now.
+    Changed { content: String },
+}
+
+/// Held while a pull rewrites notes and while [`save_note`] compares and
+/// writes, so neither can land in the middle of the other.
+static NOTE_FILES: Mutex<()> = Mutex::new(());
+
+/// Take the [`NOTE_FILES`] lock. It guards no data, so a poisoned lock is
+/// still good.
+pub(crate) fn lock_note_files() -> std::sync::MutexGuard<'static, ()> {
+    NOTE_FILES
+        .lock()
+        .unwrap_or_else(|poison| poison.into_inner())
+}
+
+/// Write an open note's buffer unless its file changed since the editor last
+/// saw it. `expected` is that last-seen content, `None` when the file didn't
+/// exist. Unlike [`note_write`], a change that reached the disk before the
+/// editor heard about it is returned, not overwritten.
+#[tauri::command]
+pub async fn note_save(
+    path: String,
+    contents: String,
+    expected: Option<String>,
+    generation: u64,
+    state: State<'_, GraphState>,
+) -> AppResult<NoteSaveOutcome> {
+    let root = root_for_generation(&state, generation)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        save_note(&root, &path, &contents, expected.as_deref())
+    })
+    .await
+    .map_err(|err| AppError::io(format!("the save task failed: {err}")))?
+}
+
+fn save_note(
+    root: &Path,
+    path: &str,
+    contents: &str,
+    expected: Option<&str>,
+) -> AppResult<NoteSaveOutcome> {
+    let target = resolve(root, path)?;
+    let _guard = lock_note_files();
+    match fs::read_to_string(&target) {
+        Ok(current) if expected != Some(current.as_str()) => {
+            return Ok(NoteSaveOutcome::Changed { content: current });
+        }
+        Ok(_) => {}
+        // Deleted under an open editor: the unsaved edits still win.
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+        Err(err) => return Err(err.into()),
+    }
+    Ok(NoteSaveOutcome::Saved {
+        modified_ms: atomic_write(root, &target, contents)?,
+    })
+}
+
 /// Atomically create a note only when `path` is still free. Unlike
 /// [`note_write`], this is a no-clobber claim: a concurrent sync checkout or
 /// creator wins as `Collision`, with its file left byte-for-byte intact.
@@ -607,5 +672,71 @@ mod move_tests {
         assert!(ensure_asset_path("notes/cat.png").is_err());
         assert!(ensure_asset_path("assets/").is_err());
         assert!(ensure_asset_path("assets").is_err());
+    }
+}
+
+#[cfg(test)]
+mod save_tests {
+    use super::*;
+
+    fn graph() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        bootstrap(dir.path()).unwrap();
+        dir
+    }
+
+    fn changed(content: &str) -> NoteSaveOutcome {
+        NoteSaveOutcome::Changed {
+            content: content.to_string(),
+        }
+    }
+
+    #[test]
+    fn saves_over_the_content_the_editor_last_saw() {
+        let dir = graph();
+        let note = dir.path().join("notes/a.md");
+        fs::write(&note, "seen\n").unwrap();
+        let outcome = save_note(dir.path(), "notes/a.md", "edited\n", Some("seen\n")).unwrap();
+        assert!(matches!(outcome, NoteSaveOutcome::Saved { .. }));
+        assert_eq!(fs::read_to_string(note).unwrap(), "edited\n");
+    }
+
+    #[test]
+    fn returns_a_change_the_editor_has_not_seen_instead_of_overwriting_it() {
+        let dir = graph();
+        let note = dir.path().join("notes/a.md");
+        fs::write(&note, "from sync\n").unwrap();
+        for expected in [Some("seen\n"), None] {
+            assert_eq!(
+                save_note(dir.path(), "notes/a.md", "edited\n", expected).unwrap(),
+                changed("from sync\n"),
+            );
+        }
+        assert_eq!(fs::read_to_string(note).unwrap(), "from sync\n");
+    }
+
+    #[test]
+    fn creates_a_missing_note_and_keeps_edits_to_a_deleted_one() {
+        let dir = graph();
+        for (path, expected) in [("daily/2026-01-01.md", None), ("notes/b.md", Some("old\n"))] {
+            let outcome = save_note(dir.path(), path, "text\n", expected).unwrap();
+            assert!(matches!(outcome, NoteSaveOutcome::Saved { .. }));
+            assert_eq!(fs::read_to_string(dir.path().join(path)).unwrap(), "text\n");
+        }
+    }
+
+    #[test]
+    fn outcome_serializes_for_the_typescript_boundary() {
+        assert_eq!(
+            serde_json::to_value(NoteSaveOutcome::Saved {
+                modified_ms: Some(1)
+            })
+            .unwrap(),
+            serde_json::json!({ "kind": "saved", "modifiedMs": 1 }),
+        );
+        assert_eq!(
+            serde_json::to_value(changed("x")).unwrap(),
+            serde_json::json!({ "kind": "changed", "content": "x" }),
+        );
     }
 }

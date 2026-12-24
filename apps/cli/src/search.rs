@@ -6,7 +6,8 @@
 //! matches each term at a title word start — except terms in unsegmented
 //! scripts, which match anywhere: FTS5's `unicode61` tokenizer cannot match
 //! part of an uninterrupted CJK title (`titleRecallNeedles` in
-//! `search-query.ts` is the TS twin). The CLI adds its privacy filter
+//! `search-query.ts` is the TS twin). Bodies in those scripts get the same
+//! substring recall (`buildSubstringMatchSql`). The CLI adds its privacy filter
 //! (`notes.is_private = 0`) and FTS5 `snippet()`.
 
 use rusqlite::types::Value;
@@ -35,9 +36,11 @@ pub fn build_fts_match(query: &str) -> Option<String> {
 pub struct SearchHit {
     pub path: String,
     pub title: String,
-    /// FTS5 `snippet()` over the indexed plain-text body.
+    /// FTS5 `snippet()` over the indexed plain-text body, or a plain excerpt
+    /// around a substring match.
     pub snippet: String,
-    /// Title-boosted bm25 score (more negative = better); `0` for title-only hits.
+    /// Title-boosted bm25 score (more negative = better); `0` for title-only
+    /// and substring hits.
     pub score: f64,
 }
 
@@ -63,13 +66,20 @@ fn title_recall_needles(title_key: &str) -> Vec<String> {
 /// unranked, title boosted 10× over body. Must stay in lockstep.
 const RANK_EXPR: &str = "bm25(search_fts, 0, 10.0, 1.0)";
 
+/// Characters of body text kept before a substring match, and in the whole
+/// excerpt. Mirrors `search-query.ts`.
+const EXCERPT_LEAD: usize = 20;
+const EXCERPT_LENGTH: usize = 60;
+
 /// Ranked, private-excluded search mirroring the desktop palette ordering
 /// (`filtered-search.ts`): exact, prefix, and all-terms title matches first,
 /// then title-boosted bm25, pinned and recency tiebreakers, then `path`. A
 /// materialized CTE runs MATCH once because SQLite rejects it beneath a plain
 /// OR and otherwise flattens a derived FTS join into one scan per note. The
-/// LEFT JOIN admits title-recall-only rows. Their snippet is empty and score
-/// is `0`, since no FTS rank exists. The caller re-checks each hit's file
+/// LEFT JOINs admit rows FTS can't match, which score `0`: title-recall-only
+/// rows (empty snippet) and substring matches in unsegmented scripts, the twin
+/// of `buildSubstringMatchSql` (`search-query.ts`): `天气` inside
+/// `今天天气很好`, with the query's other terms still matched by FTS. The caller re-checks each hit's file
 /// frontmatter (the index row may lag a just-flagged note).
 pub fn search_index(
     conn: &Connection,
@@ -87,19 +97,61 @@ pub fn search_index(
         .map(|(index, _)| format!("instr(' ' || notes.title_key, ?{}) > 0", index + 3))
         .collect::<Vec<String>>()
         .join(" AND ");
-    let limit_parameter = needles.len() + 3;
+    let mut parameters = vec![
+        Value::Text(match_expr.to_owned()),
+        Value::Text(title_key.to_owned()),
+    ];
+    parameters.extend(needles.into_iter().map(Value::Text));
+
+    let (unsegmented, segmented): (Vec<&str>, Vec<&str>) = title_key
+        .split_whitespace()
+        .partition(|term| contains_unsegmented_script(term));
+    let mut substring_conditions: Vec<String> = Vec::new();
+    // Where the excerpt centers: the first unsegmented term in the body.
+    let mut position = "0".to_owned();
+    for term in &unsegmented {
+        parameters.push(Value::Text((*term).to_owned()));
+        let needle = format!("?{}", parameters.len());
+        if substring_conditions.is_empty() {
+            position = format!("instr(lower(body), {needle})");
+        }
+        substring_conditions.push(format!("instr(lower(title || ' ' || body), {needle}) > 0"));
+    }
+    if unsegmented.is_empty() {
+        substring_conditions.push("0".to_owned());
+    } else if let Some(lexical) = build_fts_match(&segmented.join(" ")) {
+        parameters.push(Value::Text(lexical));
+        substring_conditions.push(format!("search_fts MATCH ?{}", parameters.len()));
+    }
+    let substring_predicate = substring_conditions.join(" AND ");
+
+    parameters.push(Value::Integer(limit as i64));
+    let limit_parameter = parameters.len();
     let mut statement = conn.prepare(&format!(
         "WITH lexical AS MATERIALIZED (
            SELECT path, snippet(search_fts, 2, '', '', '…', 12) AS snippet,
                   {RANK_EXPR} AS rank
            FROM search_fts
            WHERE search_fts MATCH ?1
+         ),
+         substring AS MATERIALIZED (
+           SELECT path,
+                  CASE WHEN {position} > 0 THEN
+                    CASE WHEN {position} > {EXCERPT_LEAD} + 1 THEN '…' ELSE '' END
+                    || substr(body, max(1, {position} - {EXCERPT_LEAD}), {EXCERPT_LENGTH})
+                    || CASE WHEN length(body) >=
+                              max(1, {position} - {EXCERPT_LEAD}) + {EXCERPT_LENGTH}
+                       THEN '…' ELSE '' END
+                  END AS excerpt
+           FROM search_fts
+           WHERE {substring_predicate}
          )
          SELECT notes.path, notes.title,
-                coalesce(lexical.snippet, ''), coalesce(lexical.rank, 0)
+                coalesce(lexical.snippet, substring.excerpt, ''), coalesce(lexical.rank, 0)
          FROM notes
          LEFT JOIN lexical ON lexical.path = notes.path
-         WHERE (lexical.path IS NOT NULL OR ({title_term_predicate}))
+         LEFT JOIN substring ON substring.path = notes.path
+         WHERE (lexical.path IS NOT NULL OR substring.path IS NOT NULL OR ({title_term_predicate}))
            AND notes.is_private = 0 AND notes.kind != 'template'
          ORDER BY CASE
                     WHEN notes.title_key = ?2 THEN 0
@@ -113,12 +165,6 @@ pub fn search_index(
                   notes.path ASC
          LIMIT ?{limit_parameter}",
     ))?;
-    let mut parameters = vec![
-        Value::Text(match_expr.to_owned()),
-        Value::Text(title_key.to_owned()),
-    ];
-    parameters.extend(needles.into_iter().map(Value::Text));
-    parameters.push(Value::Integer(limit as i64));
     let rows = statement.query_map(params_from_iter(parameters), |row| {
         Ok(SearchHit {
             path: row.get(0)?,

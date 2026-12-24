@@ -25,7 +25,7 @@ use crate::git::{OUR_LABEL, THEIR_LABEL};
 
 use super::markers::contains_conflict_markers;
 use super::merge3::{diff3, Diff3Outcome};
-use super::union::append_union;
+use super::union::{append_union, appends_to};
 use super::ConflictSide;
 
 /// The merged note. `Conflicted` content carries conflict markers and must be
@@ -80,17 +80,6 @@ fn side(content: &str, label: &str) -> ConflictSide {
         label: label.to_string(),
         modified_ms: 0,
     }
-}
-
-/// True when `content` is `base` plus lines added after it (trailing blank
-/// lines of `base` don't count) — an append, not an edit.
-fn appends_to(base: &str, content: &str) -> bool {
-    let mut base_lines: Vec<&str> = base.split('\n').collect();
-    while base_lines.last().is_some_and(|line| line.trim().is_empty()) {
-        base_lines.pop();
-    }
-    let lines: Vec<&str> = content.split('\n').collect();
-    lines.len() >= base_lines.len() && lines[..base_lines.len()] == base_lines[..]
 }
 
 #[cfg(test)]

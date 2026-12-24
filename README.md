@@ -2,7 +2,7 @@
 
 # DayJot
 
-Plain-file notes for Mac and iPhone: daily notes, wiki links, fast local
+Plain-file notes for Mac: daily notes, wiki links, fast local
 search, and private git sync over your own Markdown. No accounts, no AI.
 
 [![Release](https://img.shields.io/github/v/release/walkjoi/dayjot)](https://github.com/walkjoi/dayjot/releases/latest)
@@ -96,7 +96,7 @@ for the full privacy model.
 
 Prerequisites:
 
-- A recent stable [Rust toolchain](https://rustup.rs)
+- [Rust via rustup](https://rustup.rs) (the version is pinned in `rust-toolchain.toml`)
 - Node.js with [pnpm](https://pnpm.io) 10
 - Xcode Command Line Tools
 

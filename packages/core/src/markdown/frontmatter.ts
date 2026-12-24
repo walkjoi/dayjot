@@ -76,6 +76,42 @@ export function parseFrontmatter(raw: string | null): ParsedFrontmatter {
   return { data: frontmatterSchema.parse(loaded) }
 }
 
+const CONFLICT_START = '<<<<<<< '
+const PRIVATE_LINE = /^[ \t]*(["']?)private\1[ \t]*:(.*)$/gm
+const NOT_PRIVATE_VALUES: ReadonlySet<string> = new Set(['', 'false', 'no', 'off', '0', 'null', '~'])
+
+/** True when `text` has a `private:` line whose value isn't an explicit "no". */
+function mentionsPrivate(text: string): boolean {
+  return [...text.matchAll(PRIVATE_LINE)].some(([, , value = '']) => {
+    const bare = value.replace(/(?:^|\s)#.*$/, '').trim().replace(/^(["'])(.*)\1$/, '$2')
+    return !NOT_PRIVATE_VALUES.has(bare.trim().toLowerCase())
+  })
+}
+
+/**
+ * The `private` flag, failing closed. Parsing tolerates frontmatter it can't
+ * read, which must not turn a private note public: when a sync conflict or a
+ * hand edit leaves the header unreadable, any `private:` line in it that isn't
+ * an explicit "no" still counts. Unreadable means broken YAML, a fence that is
+ * never closed, or conflict markers ahead of the fence. The CLI mirrors this
+ * in `apps/cli/src/frontmatter.rs`.
+ */
+export function privateFlag(source: string, raw: string | null, parsed: ParsedFrontmatter): boolean {
+  if (parsed.data.private) {
+    return true
+  }
+  if (raw !== null) {
+    return parsed.warning !== undefined && mentionsPrivate(raw)
+  }
+  return (OPEN_FENCE.test(source) || source.startsWith(CONFLICT_START)) && mentionsPrivate(source)
+}
+
+/** Whether the note `source` is private; see {@link privateFlag}. */
+export function isPrivateSource(source: string): boolean {
+  const { raw } = splitFrontmatter(source)
+  return privateFlag(source, raw, parseFrontmatter(raw))
+}
+
 /**
  * Apply `patch` to a note's frontmatter, returning the new source. Minimal-diff:
  * the body is preserved byte-for-byte and only the frontmatter region is

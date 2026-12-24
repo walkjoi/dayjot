@@ -140,3 +140,13 @@ export async function gitMergeRemote(generation: number): Promise<MergeOutcome> 
 export async function gitPush(token: string | null, generation: number): Promise<PushOutcome> {
   return call('git_push', { token, generation }, pushOutcomeSchema)
 }
+
+/**
+ * Pack the small files past commits left in the repository, once there are
+ * enough to matter; returns how many. Drops no history, and is safe to run
+ * beside the other git commands.
+ */
+export async function gitCompact(generation: number): Promise<number> {
+  const outcome = await call('git_compact', { generation }, z.object({ packed: z.number() }))
+  return outcome.packed
+}

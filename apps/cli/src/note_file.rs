@@ -10,7 +10,7 @@ use std::time::UNIX_EPOCH;
 use pulldown_cmark::{Event, HeadingLevel, Parser, Tag};
 
 use crate::error::CliError;
-use crate::frontmatter::{parse_frontmatter, split_frontmatter, Frontmatter};
+use crate::frontmatter::{is_private_source, parse_frontmatter, split_frontmatter, Frontmatter};
 use crate::keys::fold_key;
 use crate::paths::{date_from_daily_path, NOTE_DIRS};
 
@@ -295,7 +295,7 @@ pub fn parse_note_meta(rel_path: &str, source: &str) -> NoteMeta {
         id: frontmatter.id,
         title,
         aliases,
-        private: frontmatter.private,
+        private: is_private_source(source),
     }
 }
 

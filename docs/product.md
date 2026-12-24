@@ -1,6 +1,6 @@
 # DayJot — product overview
 
-DayJot is a daily notebook for Mac and iPhone built on a folder of plain
+DayJot is a daily notebook for Mac built on a folder of plain
 markdown files. It descends from an open-source fork of Reflect, stripped to
 a deliberately small core: writing, linking, finding, and syncing your own
 notes — nothing else.
@@ -22,6 +22,15 @@ notes — nothing else.
   they were written on — never a to-do list: nothing there completes,
   expires, or carries a count. Unkeeping removes the markers and nothing
   else, so the words stay in their day.
+- **Tasks, where you wrote them.** A checkbox in any note also shows in the
+  Tasks view, where it can be ticked, edited, or turned back into a bullet.
+  The line in the note is the task; there is no second copy.
+- **How the days went.** A daily note can carry a mood and a period day in its
+  frontmatter, and a weight on a `weight::` line. Stats charts them beside
+  writing activity: a log to look back on, not a tracker that predicts or
+  prompts.
+- **Drawings.** A sketch made in the note is saved under `assets/` like any
+  other attachment.
 - **Markdown is the source of truth.** Notes are `.md` files
   (`daily/YYYY-MM-DD.md`, `notes/<title>.md`, attachments under `assets/`).
   The SQLite index in `.dayjot/` is a rebuildable projection — deleting it

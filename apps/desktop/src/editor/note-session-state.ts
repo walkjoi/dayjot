@@ -2,7 +2,15 @@ import { errorMessage, isAppError, upsertFrontmatter, type UnsavedMerge } from '
 import { createBodyEdits } from './note-session-body-edits'
 import { splitDoc } from './note-session-doc'
 import { frontmatterPatchToYaml, type FrontmatterPatch } from './note-session-frontmatter'
-import type { NoteSession, NoteSessionOptions, NoteSessionSnapshot, NoteSessionStatus } from './note-session-types'
+import type {
+  NoteSession,
+  NoteSessionIo,
+  NoteSessionOptions,
+  NoteSessionSnapshot,
+  NoteSessionStatus,
+} from './note-session-types'
+
+type WriteNote = NonNullable<NoteSessionIo['write']>
 
 const DEFAULT_SAVE_DEBOUNCE_MS = 800
 
@@ -112,6 +120,7 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
           return
         }
         await writeBuffer(write)
+        await mergePending(write)
       })
       .catch((cause) => {
         console.error('failed to save note:', cause)
@@ -120,12 +129,32 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
       })
   }
 
+  /**
+   * Write `content` if the file still holds what we last knew. Otherwise an
+   * external change got there before its watcher event did: nothing is written
+   * and the change becomes `unmerged` for {@link mergePending} to fold in.
+   */
+  async function writeOver(
+    write: WriteNote,
+    content: string,
+    expected: string | null,
+  ): Promise<boolean> {
+    const outcome = await write(path, content, expected)
+    if (outcome.kind === 'changed' && outcome.content !== content) {
+      unmerged = outcome.content
+      return false
+    }
+    return true
+  }
+
   /** Write the current document and record it as the on-disk state. */
-  async function writeBuffer(write: (path: string, contents: string) => Promise<void>): Promise<void> {
+  async function writeBuffer(write: WriteNote): Promise<void> {
     const content = header + buffer
     inFlightWrite = content
     try {
-      await write(path, content)
+      if (!(await writeOver(write, content, missing ? null : disk))) {
+        return
+      }
       disk = content
       dirty = header + buffer !== content
       missing = false // the landed write created the file if it was missing
@@ -150,26 +179,29 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
     }
     cancelScheduledSave()
     saveChain = saveChain
-      .then(async () => {
-        while (unmerged !== null && !discarded) {
-          const theirs = unmerged
-          const base = disk
-          const ours = header + buffer
-          const result = await io.merge(base, ours, theirs)
-          if (discarded) {
-            return
-          }
-          if (header + buffer !== ours || unmerged !== theirs || disk !== base) {
-            continue
-          }
-          await landMerge(write, result, theirs)
-        }
-      })
+      .then(() => mergePending(write))
       .catch((cause) => {
         console.error('failed to merge an external change into unsaved edits:', cause)
         error = errorMessage(cause)
         emit()
       })
+  }
+
+  /** The merge loop itself; runs only as a step of the save chain. */
+  async function mergePending(write: WriteNote): Promise<void> {
+    while (unmerged !== null && !discarded) {
+      const theirs = unmerged
+      const base = disk
+      const ours = header + buffer
+      const result = await io.merge(base, ours, theirs)
+      if (discarded) {
+        return
+      }
+      if (header + buffer !== ours || unmerged !== theirs || disk !== base) {
+        continue
+      }
+      await landMerge(write, result, theirs)
+    }
   }
 
   /**
@@ -179,7 +211,7 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
    * as-is and adopted, which opens the review / read-only view.
    */
   async function landMerge(
-    write: (path: string, contents: string) => Promise<void>,
+    write: WriteNote,
     result: UnsavedMerge,
     theirs: string,
   ): Promise<void> {
@@ -187,7 +219,9 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
     if (result.kind === 'conflicted' || classify(doc.body) === 'lossy') {
       inFlightWrite = result.content
       try {
-        await write(path, result.content)
+        if (!(await writeOver(write, result.content, theirs))) {
+          return // changed again: the loop merges the newer content
+        }
       } finally {
         inFlightWrite = null
       }
@@ -267,6 +301,9 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
 
   /** Apply external content to the live editor without entering the save path. */
   function applyToEditor(content: string): void {
+    if (disposed) {
+      return // a merge finishing after teardown: the pane may show another note
+    }
     applyingContent = true
     try {
       // The editor dispatches synchronously, so its change handler runs (and is
@@ -433,11 +470,30 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
     if (io.write === null) {
       return false
     }
+    const previousHeader = header
     if (!updateFrontmatter(patch)) {
       return false
     }
+    const patchedHeader = header
     await flush()
-    return true
+    // A patch that changed nothing had nothing to land, so a failure to save
+    // other edits isn't this caller's.
+    if (error === null || patchedHeader === previousHeader) {
+      return true
+    }
+    // All-or-nothing, like the body edits: a flag the caller reports as failed
+    // must not land with a later save. Body edits typed meanwhile stay unsaved,
+    // and so keep showing the error.
+    const failure = error
+    if (header === patchedHeader) {
+      header = previousHeader
+      dirty = header + buffer !== disk
+      if (!dirty) {
+        error = null
+      }
+      emit()
+    }
+    throw new Error(failure)
   }
 
   const bodyEdits = createBodyEdits({

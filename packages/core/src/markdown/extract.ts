@@ -1,6 +1,6 @@
 import type { SyntaxNode } from '@meowdown/markdown'
 import { dateFromDailyPath, isDaily } from '../graph/paths'
-import { parseFrontmatter, splitFrontmatter } from './frontmatter'
+import { parseFrontmatter, privateFlag, splitFrontmatter } from './frontmatter'
 import { parseBody } from './grammar'
 import { collectKeepsakes } from './extract-keepsakes'
 import { foldTag } from './keys'
@@ -348,7 +348,12 @@ function deriveTitle(frontmatter: Frontmatter, headings: Heading[], path: string
 export function parseNote(input: { path: string; source: string }): ParsedNote {
   const { path, source } = input
   const { raw, body, bodyOffset } = splitFrontmatter(source)
-  const { data: frontmatter, warning } = parseFrontmatter(raw)
+  const parsedFrontmatter = parseFrontmatter(raw)
+  const { warning } = parsedFrontmatter
+  const frontmatter = {
+    ...parsedFrontmatter.data,
+    private: privateFlag(source, raw, parsedFrontmatter),
+  }
   const tree = parseBody(body)
 
   const wikiLinks: WikiLink[] = []

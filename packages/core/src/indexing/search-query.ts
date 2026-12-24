@@ -100,6 +100,52 @@ export function titleRecallNeedles(query: string): string[] {
   )
 }
 
+/** SQL for recall inside note bodies that `unicode61` can't segment. */
+export interface SubstringMatchSql {
+  /** True for a `search_fts` row that carries every query term. */
+  readonly matches: RawBuilder<boolean>
+  /** Plain body text around the first unsegmented term; null when only the title has it. */
+  readonly excerpt: RawBuilder<string | null>
+}
+
+/** Characters of body text kept before the match, and in the whole excerpt. */
+const EXCERPT_LEAD = 20
+const EXCERPT_LENGTH = 60
+
+/**
+ * Build the substring recall that finds `天气` inside `今天天气很好`, which FTS
+ * indexes as one token. Unsegmented-script terms match anywhere in the title or
+ * body; the query's other terms still go through FTS, so `trip 东京` never
+ * matches `striptease`. Without unsegmented terms nothing matches here: plain
+ * FTS already covers the query. A trigram index is no substitute, because it
+ * can't match the two-character words Chinese is mostly made of.
+ */
+export function buildSubstringMatchSql(query: string): SubstringMatchSql {
+  const terms = splitSearchTerms(query)
+  const needles = terms.filter(containsUnsegmentedScript).map(foldKey)
+  const [firstNeedle] = needles
+  if (firstNeedle === undefined) {
+    return { matches: sql<boolean>`0`, excerpt: sql<string | null>`null` }
+  }
+  const lexicalMatch = buildFtsMatch(
+    terms.filter((term) => !containsUnsegmentedScript(term)).join(' '),
+  )
+  const conditions = [
+    ...(lexicalMatch === null ? [] : [sql`search_fts MATCH ${lexicalMatch}`]),
+    ...needles.map((needle) => sql`instr(lower(title || ' ' || body), ${needle}) > 0`),
+  ]
+  const position = sql`instr(lower(body), ${firstNeedle})`
+  return {
+    matches: sql<boolean>`(${sql.join(conditions, sql` and `)})`,
+    excerpt: sql<string | null>`case when ${position} > 0 then
+      case when ${position} > ${EXCERPT_LEAD + 1} then '…' else '' end
+      || substr(body, max(1, ${position} - ${EXCERPT_LEAD}), ${EXCERPT_LENGTH})
+      || case when length(body) >= max(1, ${position} - ${EXCERPT_LEAD}) + ${EXCERPT_LENGTH}
+           then '…' else '' end
+    end`,
+  }
+}
+
 export interface TitleMatchSql {
   /**
    * True when every query term matches the folded title — at a word start for

@@ -8,6 +8,8 @@ use git2::{Repository, RepositoryInitOptions, Signature};
 use crate::error::{AppError, AppResult};
 use crate::graph_gitignore;
 
+use super::interrupted;
+
 /// The branch DayJot creates for new backup repos. Adopted repos keep
 /// whatever branch their HEAD already points at — nothing below hardcodes it.
 const DEFAULT_BRANCH: &str = "main";
@@ -37,9 +39,16 @@ pub(super) fn open_existing(root: &Path) -> AppResult<Repository> {
 }
 
 /// Refuse to operate on a repository mid-operation (a rebase/merge the user
-/// started with the git CLI). Guessing here could destroy their state.
+/// started with the git CLI). Guessing here could destroy their state. A merge
+/// of our own that never finished is undone instead (see [`interrupted`]).
 pub(super) fn ensure_clean_state(repo: &Repository) -> AppResult<()> {
-    if repo.state() != git2::RepositoryState::Clean {
+    if repo.state() == git2::RepositoryState::Clean {
+        return Ok(());
+    }
+    // A pull still running holds this lock, so what is left once we have it is
+    // either finished or truly interrupted.
+    let _notes = crate::fs::lock_note_files();
+    if repo.state() != git2::RepositoryState::Clean && !interrupted::recover(repo)? {
         return Err(AppError::io(format!(
             "the backup repository has a {:?} in progress; finish or abort it with git first",
             repo.state()

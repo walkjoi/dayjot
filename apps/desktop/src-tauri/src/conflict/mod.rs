@@ -21,9 +21,11 @@
 //!
 //! [`unsaved`] reuses the same primitives for a different meeting: an open
 //! note's unsaved edits and an external change to its file, merged by the
-//! editor so neither side is dropped.
+//! editor so neither side is dropped. [`committed`] does the same for a note
+//! both devices committed before a Git pull.
 
 pub mod archive;
+pub mod committed;
 mod frontmatter;
 pub mod ladder;
 pub mod markers;

@@ -5,12 +5,14 @@ import {
   fileMetaSchema,
   graphInfoSchema,
   noteCreateOutcomeSchema,
+  noteSaveOutcomeSchema,
   recentGraphSchema,
   unsavedMergeSchema,
   windowBootstrapSchema,
   type FileMeta,
   type GraphInfo,
   type NoteCreateOutcome,
+  type NoteSaveOutcome,
   type RecentGraph,
   type UnsavedMerge,
   type WindowBootstrap,
@@ -75,6 +77,29 @@ export async function readNote(path: string, generation?: number): Promise<strin
 export async function writeNote(path: string, contents: string, generation: number): Promise<void> {
   await call('note_write', { path, contents, generation }, z.number().nullable())
   notifyOwnWrite(path)
+}
+
+/**
+ * Write an open note's buffer unless its file changed since the editor last saw
+ * it. `expected` is that last-seen content, `null` when the file didn't exist.
+ * A change that reached the disk first comes back as `changed`, to be merged,
+ * where {@link writeNote} would overwrite it.
+ */
+export async function saveNote(
+  path: string,
+  contents: string,
+  expected: string | null,
+  generation: number,
+): Promise<NoteSaveOutcome> {
+  const outcome = await call(
+    'note_save',
+    { path, contents, expected, generation },
+    noteSaveOutcomeSchema,
+  )
+  if (outcome.kind === 'saved') {
+    notifyOwnWrite(path)
+  }
+  return outcome
 }
 
 /**

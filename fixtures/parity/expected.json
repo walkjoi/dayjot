@@ -207,6 +207,33 @@
       "private": false,
       "fileHash": "cd7fc018e2b41b6e98a25f7241afbeb256c2df3b1adbaf31e00bed91e86a011e"
     },
+    "notes/private-conflict-around-header.md": {
+      "id": null,
+      "title": "Whole note",
+      "titleKey": "whole note",
+      "aliases": [],
+      "aliasKeys": [],
+      "private": true,
+      "fileHash": "8841b90dfc33de23b88123f9a490cd9fb8cdd0501da556380687a1041be2c80a"
+    },
+    "notes/private-conflict-in-header.md": {
+      "id": null,
+      "title": "Conflicted header",
+      "titleKey": "conflicted header",
+      "aliases": [],
+      "aliasKeys": [],
+      "private": true,
+      "fileHash": "e498a2131d12d435cd040b2d098b639f8ad75389aec8fe76102304166be40588"
+    },
+    "notes/private-duplicate-key.md": {
+      "id": null,
+      "title": "Duplicate key",
+      "titleKey": "duplicate key",
+      "aliases": [],
+      "aliasKeys": [],
+      "private": true,
+      "fileHash": "7a022932a1a2939fa93274eb7e2179964630ef3a420586e50ff8057f9c9e1e2f"
+    },
     "notes/private-false.md": {
       "id": null,
       "title": "private-false",
@@ -270,6 +297,15 @@
       "private": false,
       "fileHash": "57f80adbe986f4f91714ba7baa8c3f1f9e1009fa535c4318b25a8d51a8d3c12f"
     },
+    "notes/private-unclosed-fence.md": {
+      "id": null,
+      "title": "Never closed",
+      "titleKey": "never closed",
+      "aliases": [],
+      "aliasKeys": [],
+      "private": true,
+      "fileHash": "66e8e1a2d1bb75cbfc4d534ce742577275ce27ecee89c46b8bfc5365077aafdf"
+    },
     "notes/private-word.md": {
       "id": null,
       "title": "private-word",
@@ -287,6 +323,33 @@
       "aliasKeys": [],
       "private": true,
       "fileHash": "6aab2434b92b9f9fa1e4e517573411cb57880051eb5a45f801a196e502dc3858"
+    },
+    "notes/public-broken-header.md": {
+      "id": null,
+      "title": "Broken but public",
+      "titleKey": "broken but public",
+      "aliases": [],
+      "aliasKeys": [],
+      "private": false,
+      "fileHash": "9294b8e9c94e22148375897fe3a589b06fbbdbbc0edb60e93bd040fc9fd6b635"
+    },
+    "notes/public-conflict-in-header.md": {
+      "id": null,
+      "title": "Public conflict",
+      "titleKey": "public conflict",
+      "aliases": [],
+      "aliasKeys": [],
+      "private": false,
+      "fileHash": "43d31bbf6e8a2ee75e26e44ffe3846ed92ca032fad10badcdd0ab2c828d4c870"
+    },
+    "notes/public-rule-first.md": {
+      "id": null,
+      "title": "Starts with a rule",
+      "titleKey": "starts with a rule",
+      "aliases": [],
+      "aliasKeys": [],
+      "private": false,
+      "fileHash": "275ae2406249db59f68f8eb76b61a0a45ff9870904fd811a745f6bbb629efadb"
     },
     "notes/setext-h1.md": {
       "id": null,

@@ -59,6 +59,9 @@ Invariants the loop maintains:
   case) land in the editor and are saved; overlapping edits are written as
   conflict markers, which opens the note in the review view. Until the merge
   lands, no save writes the buffer — it would overwrite the external change.
+  A save can also beat the watcher event, so each one carries the content the
+  session last saw (`note_save`): if the file holds anything else, Rust writes
+  nothing and returns it, and the same merge runs.
 - **Writes are generation-pinned.** Every write carries the open graph's
   generation, read at write time rather than captured at session creation.
   Rust rejects stale ones, so a flush racing a graph switch fails loudly
