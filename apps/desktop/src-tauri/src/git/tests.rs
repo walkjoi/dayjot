@@ -9,7 +9,7 @@ use git2::{Repository, RepositoryInitOptions};
 use tempfile::{tempdir, TempDir};
 
 use super::commit::commit_all;
-use super::merge::{merge_remote, MergeKind};
+use super::merge::{merge_remote, start_merge, MergeKind};
 use super::remote::{fetch, push};
 use super::{setup, status, MAX_FILE_BYTES};
 
@@ -1178,4 +1178,163 @@ fn diverging_renames_keep_both_files_and_never_wedge() {
     assert!(read(root_a, "notes/title-a.md").contains("Title A"));
     assert!(read(root_a, "notes/title-b.md").contains("Title B"));
     assert!(push(root_a, None).unwrap().pushed);
+}
+
+/// Two devices with every kind of pulled change, A committed and fetched but
+/// not merged: a clean merge, an addition on both sides, a real conflict, and
+/// a new note and a deleted note from B.
+fn ready_to_merge(fixture: &Fixture) {
+    let root_a = &fixture.graph_a;
+    let clean = "# Clean\n\ntop\n\n\n\nbottom\n";
+    write(root_a, "notes/clean.md", clean);
+    write(root_a, "daily/2026-01-01.md", "morning\n");
+    write(root_a, "notes/clash.md", "original\n");
+    write(root_a, "notes/gone.md", "bye\n");
+    commit_all(root_a, "base", MAX_FILE_BYTES).unwrap();
+    push(root_a, None).unwrap();
+
+    let root_b = second_device(fixture);
+    write(&root_b, "notes/clean.md", &clean.replace("top", "top b"));
+    write(&root_b, "daily/2026-01-01.md", "morning\nfrom b\n");
+    write(&root_b, "notes/clash.md", "b says\n");
+    write(&root_b, "notes/new.md", "new\n");
+    fs::remove_file(root_b.join("notes/gone.md")).unwrap();
+    commit_all(&root_b, "b", MAX_FILE_BYTES).unwrap();
+    push(&root_b, None).unwrap();
+
+    write(
+        root_a,
+        "notes/clean.md",
+        &clean.replace("bottom", "bottom a"),
+    );
+    write(root_a, "daily/2026-01-01.md", "morning\nfrom a\n");
+    write(root_a, "notes/clash.md", "a says\n");
+    commit_all(root_a, "a", MAX_FILE_BYTES).unwrap();
+    fetch(root_a, None).unwrap();
+}
+
+/// Run the merge up to the point where a crash would leave it unfinished.
+fn crash_mid_merge(root: &Path) {
+    let repo = Repository::open(root).unwrap();
+    let remote = repo.refname_to_id("refs/remotes/origin/main").unwrap();
+    start_merge(&repo, &repo.find_annotated_commit(remote).unwrap()).unwrap();
+    assert_eq!(repo.state(), git2::RepositoryState::Merge);
+}
+
+fn head_tree(root: &Path) -> git2::Oid {
+    let repo = Repository::open(root).unwrap();
+    let tree = repo.head().unwrap().peel_to_tree().unwrap();
+    tree.id()
+}
+
+#[test]
+fn an_interrupted_merge_is_redone_with_the_same_result() {
+    let control = fixture();
+    ready_to_merge(&control);
+    merge_remote(&control.graph_a).unwrap();
+
+    // Crashed once every file was written, and with some still to come.
+    for unwritten in [&[][..], &["notes/clean.md", "daily/2026-01-01.md"][..]] {
+        let crashed = fixture();
+        ready_to_merge(&crashed);
+        let root = &crashed.graph_a;
+        let before: Vec<String> = unwritten.iter().map(|path| read(root, path)).collect();
+        crash_mid_merge(root);
+        for (path, contents) in unwritten.iter().zip(&before) {
+            write(root, path, contents);
+        }
+
+        commit_all(root, "next cycle", MAX_FILE_BYTES).unwrap();
+        let merged = merge_remote(root).unwrap();
+        assert_eq!(merged.conflicted_paths, vec!["notes/clash.md".to_string()]);
+        assert_eq!(head_tree(root), head_tree(&control.graph_a));
+        assert!(!status(root).unwrap().in_progress);
+        assert!(!root.join(".git/dayjot-merge").exists());
+    }
+}
+
+#[test]
+fn edits_made_after_an_interrupted_merge_are_kept() {
+    let fixture = fixture();
+    ready_to_merge(&fixture);
+    let root = &fixture.graph_a;
+    crash_mid_merge(root);
+    let resolved = "a and b agree\n";
+    write(root, "notes/clash.md", resolved);
+    write(root, "notes/unrelated.md", "typed offline\n");
+
+    commit_all(root, "next cycle", MAX_FILE_BYTES).unwrap();
+    assert_eq!(read(root, "notes/clash.md"), resolved);
+    merge_remote(root).unwrap();
+    assert!(read(root, "notes/clash.md").contains(resolved));
+    assert_eq!(read(root, "notes/unrelated.md"), "typed offline\n");
+}
+
+#[test]
+fn a_merge_stopped_after_its_commit_only_loses_the_leftovers() {
+    let fixture = fixture();
+    ready_to_merge(&fixture);
+    let root = &fixture.graph_a;
+    crash_mid_merge(root);
+    let git_dir = root.join(".git");
+    let leftovers: Vec<(PathBuf, Vec<u8>)> = ["dayjot-merge", "MERGE_HEAD", "MERGE_MSG"]
+        .map(|name| git_dir.join(name))
+        .into_iter()
+        .map(|path| (path.clone(), fs::read(path).unwrap()))
+        .collect();
+    commit_all(root, "next cycle", MAX_FILE_BYTES).unwrap();
+    merge_remote(root).unwrap();
+    let merged = head_tree(root);
+    let head = |root: &Path| {
+        let repo = Repository::open(root).unwrap();
+        let commit = repo.head().unwrap().peel_to_commit().unwrap();
+        (
+            commit.id(),
+            commit.parent_id(0).unwrap(),
+            commit.parent_id(1).unwrap(),
+        )
+    };
+    let (_, first, second) = head(root);
+    for (path, contents) in &leftovers {
+        fs::write(path, contents).unwrap();
+    }
+    fs::write(git_dir.join("dayjot-merge"), format!("{first} {second}\n")).unwrap();
+
+    let outcome = commit_all(root, "nothing new", MAX_FILE_BYTES).unwrap();
+    assert!(!outcome.committed);
+    assert_eq!(head_tree(root), merged);
+    assert!(!status(root).unwrap().in_progress);
+}
+
+#[test]
+fn an_index_lock_left_by_the_crash_is_cleared_but_a_live_one_is_not() {
+    let fixture = fixture();
+    ready_to_merge(&fixture);
+    let root = &fixture.graph_a;
+    crash_mid_merge(root);
+    let lock = root.join(".git/index.lock");
+    let file = fs::File::create(&lock).unwrap();
+    assert!(commit_all(root, "locked", MAX_FILE_BYTES).is_err());
+    assert!(lock.exists());
+
+    file.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(600))
+        .unwrap();
+    commit_all(root, "next cycle", MAX_FILE_BYTES).unwrap();
+    assert!(!lock.exists());
+}
+
+#[test]
+fn a_merge_the_user_started_is_left_alone() {
+    let fixture = fixture();
+    ready_to_merge(&fixture);
+    let root = &fixture.graph_a;
+    crash_mid_merge(root);
+    // What `git merge` leaves: the same state, without DayJot's record.
+    fs::remove_file(root.join(".git/dayjot-merge")).unwrap();
+    let marked = read(root, "notes/clash.md");
+
+    assert!(commit_all(root, "next cycle", MAX_FILE_BYTES).is_err());
+    assert!(merge_remote(root).is_err());
+    assert_eq!(read(root, "notes/clash.md"), marked);
+    assert!(status(root).unwrap().in_progress);
 }

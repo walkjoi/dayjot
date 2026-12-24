@@ -17,6 +17,7 @@
 
 mod commit;
 mod commit_message;
+mod interrupted;
 mod merge;
 mod remote;
 mod repo;
@@ -196,11 +197,7 @@ pub async fn git_merge_remote(
     state: State<'_, GraphState>,
 ) -> AppResult<MergeOutcome> {
     let root = crate::fs::root_for_generation(&state, generation)?;
-    run_blocking(move || {
-        let _notes = crate::fs::lock_note_files();
-        merge::merge_remote(&root)
-    })
-    .await
+    run_blocking(move || merge::merge_remote(&root)).await
 }
 
 /// Push the current branch to `origin`; rejections come back as data so the

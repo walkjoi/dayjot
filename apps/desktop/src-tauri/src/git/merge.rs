@@ -26,7 +26,7 @@ use std::fs;
 use std::path::Path;
 
 use git2::build::CheckoutBuilder;
-use git2::{Index, IndexEntry, MergeOptions, Repository};
+use git2::{AnnotatedCommit, Index, IndexEntry, MergeOptions, Repository};
 use serde::Serialize;
 
 use crate::conflict::committed::merge_committed;
@@ -34,6 +34,7 @@ use crate::conflict::markers::contains_conflict_markers;
 use crate::conflict::Resolution;
 use crate::error::{AppError, AppResult};
 
+use super::interrupted;
 use super::repo::{current_branch, ensure_clean_state, open_existing, signature};
 
 /// Conflict-marker labels. "this device" is the local side, "other device"
@@ -109,6 +110,8 @@ fn side_of(entry: Option<IndexEntry>) -> Option<ConflictSide> {
 pub(super) fn merge_remote(root: &Path) -> AppResult<MergeOutcome> {
     let repo = open_existing(root)?;
     ensure_clean_state(&repo)?;
+    // Held to the end: no save may land between the checkout and the commit.
+    let _notes = crate::fs::lock_note_files();
     let branch = current_branch(&repo)?;
     let Ok(remote_oid) = repo.refname_to_id(&format!("refs/remotes/origin/{branch}")) else {
         // A brand-new (empty) backup repo has no remote branch until the
@@ -157,15 +160,7 @@ pub(super) fn merge_remote(root: &Path) -> AppResult<MergeOutcome> {
         });
     }
 
-    let mut merge_opts = MergeOptions::new();
-    let mut checkout = CheckoutBuilder::new();
-    checkout
-        .allow_conflicts(true)
-        .conflict_style_merge(true)
-        .our_label(OUR_LABEL)
-        .their_label(THEIR_LABEL);
-    repo.merge(&[&annotated], Some(&mut merge_opts), Some(&mut checkout))
-        .map_err(local_edit_blocks_pull)?;
+    start_merge(&repo, &annotated)?;
 
     // From here the repo carries MERGE_* state; a failure that leaves it
     // behind would trip `ensure_clean_state` on every later cycle and wedge
@@ -175,6 +170,7 @@ pub(super) fn merge_remote(root: &Path) -> AppResult<MergeOutcome> {
     if result.is_err() {
         let _ = repo.cleanup_state();
     }
+    interrupted::end(&repo);
     let (conflicted_paths, changed_files) = result?;
 
     let kind = if conflicted_paths.is_empty() {
@@ -186,6 +182,29 @@ pub(super) fn merge_remote(root: &Path) -> AppResult<MergeOutcome> {
         kind,
         conflicted_paths,
         changed_files,
+    })
+}
+
+/// The first half of a merge: write the merged files, conflicts as markers.
+/// The repository is mid-merge when this returns, and [`complete_merge`] ends
+/// that; `interrupted` undoes it if the app dies in between.
+pub(super) fn start_merge(repo: &Repository, remote: &AnnotatedCommit) -> AppResult<()> {
+    let mut checkout = CheckoutBuilder::new();
+    checkout
+        .allow_conflicts(true)
+        .conflict_style_merge(true)
+        .our_label(OUR_LABEL)
+        .their_label(THEIR_LABEL);
+    interrupted::begin(repo, remote.id())?;
+    // libgit2 clears its own merge state when this fails.
+    repo.merge(
+        &[remote],
+        Some(&mut MergeOptions::new()),
+        Some(&mut checkout),
+    )
+    .map_err(|err| {
+        interrupted::end(repo);
+        local_edit_blocks_pull(err)
     })
 }
 
