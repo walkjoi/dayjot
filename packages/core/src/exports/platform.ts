@@ -51,6 +51,7 @@ export {
   type RecentGraph,
   type FileMeta,
   type NoteCreateOutcome,
+  type NoteSaveOutcome,
   type UnsavedMerge,
   type WindowBootstrap,
 } from '../graph/schemas'
@@ -64,6 +65,7 @@ export {
   writeNote,
   mergeUnsavedEdits,
   createNoteIfAbsent,
+  saveNote,
   writeAsset,
   readAsset,
   openAsset,

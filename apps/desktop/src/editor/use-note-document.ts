@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { mergeUnsavedEdits, readNote, writeNote, type FileChange } from '@dayjot/core'
+import { mergeUnsavedEdits, readNote, saveNote, type FileChange } from '@dayjot/core'
 import { useFileChanges } from '@/lib/use-file-changes'
 import { createDocumentBinding, type DocumentBinding } from './document-binding'
 import type { NoteEditorHandle } from './note-editor'
@@ -113,12 +113,12 @@ export function useNoteDocument(
           io: {
             read: readNote,
             write: canWrite
-              ? (forPath, contents) => {
+              ? (forPath, contents, expected) => {
                   const current = generationRef.current
                   if (current === null) {
                     return Promise.reject(new Error('no graph generation available for save'))
                   }
-                  return writeNote(forPath, contents, current)
+                  return saveNote(forPath, contents, expected, current)
                 }
               : null,
             merge: mergeUnsavedEdits,

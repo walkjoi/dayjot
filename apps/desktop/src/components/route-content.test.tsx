@@ -12,6 +12,11 @@ import { RouterProvider } from '@/routing/router'
 import type { Route } from '@/routing/route'
 import { RouteContent } from './route-content'
 
+/** The shell's reply to a landed write: `note_save` reports an outcome, `note_write` an mtime. */
+function writeReply(command: string): unknown {
+  return command === 'note_save' ? { kind: 'saved', modifiedMs: null } : null
+}
+
 /**
  * The route → view seam (Plan 06): non-daily notes must be just as editable as
  * daily ones. These tests drive the real router → RouteContent → NotePane →
@@ -141,11 +146,11 @@ beforeEach(() => {
       }
       return content
     }
-    if (command === 'note_write') {
+    if (command === 'note_save' || command === 'note_write') {
       const { path, contents } = args as { path: string; contents: string }
       files[path] = contents
       writes.push({ path, contents })
-      return null
+      return writeReply(command)
     }
     if (command === 'db_query') {
       return []

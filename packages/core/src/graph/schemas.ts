@@ -49,6 +49,16 @@ export const noteCreateOutcomeSchema = z.discriminatedUnion('kind', [
 export type NoteCreateOutcome = z.infer<typeof noteCreateOutcomeSchema>
 
 /**
+ * Result of a conditional note save (mirrors the Rust `NoteSaveOutcome`).
+ * `changed` wrote nothing: `content` is what the file holds now.
+ */
+export const noteSaveOutcomeSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('saved'), modifiedMs: z.number().nullable() }),
+  z.object({ kind: z.literal('changed'), content: z.string() }),
+])
+export type NoteSaveOutcome = z.infer<typeof noteSaveOutcomeSchema>
+
+/**
  * An open note's unsaved edits merged with an external change to its file
  * (mirrors the Rust `UnsavedMerge`). `conflicted` content carries conflict
  * markers: it is written for the review view, never loaded into an editor.

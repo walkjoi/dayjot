@@ -1,4 +1,4 @@
-import type { TaskMarker, UnsavedMerge } from '@dayjot/core'
+import type { NoteSaveOutcome, TaskMarker, UnsavedMerge } from '@dayjot/core'
 import type { FrontmatterPatch } from './note-session-frontmatter'
 import type { RoundTripFidelity } from './roundtrip'
 
@@ -44,11 +44,15 @@ export const INITIAL_NOTE_SNAPSHOT: NoteSessionSnapshot = {
 export interface NoteSessionIo {
   read: (path: string) => Promise<string>
   /**
-   * Atomic write, with the graph generation pre-bound by the host. `null` when
+   * Atomic write, with the graph generation pre-bound by the host, that refuses
+   * when the file no longer holds `expected` (`null`: no file) and reports what
+   * it holds instead — the host binds `saveNote` from `@dayjot/core`. `null` when
    * no generation is available — the session then tracks dirtiness but never
    * writes.
    */
-  write: ((path: string, contents: string) => Promise<void>) | null
+  write:
+    | ((path: string, contents: string, expected: string | null) => Promise<NoteSaveOutcome>)
+    | null
   /**
    * Three-way merge of the unsaved buffer (`ours`) with an external change
    * (`theirs`) over `base`, the content last read or written — the host binds

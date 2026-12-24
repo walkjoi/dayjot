@@ -99,12 +99,16 @@ function harness(options?: {
       write:
         options?.write === false
           ? null
-          : async (path, contents) => {
+          : async (path, contents, expected) => {
               if (writeFailure !== null) {
                 throw new Error(writeFailure)
               }
+              if (disk !== null && disk !== expected) {
+                return { kind: 'changed', content: disk }
+              }
               writes.push({ path, contents })
               disk = contents
+              return { kind: 'saved', modifiedMs: null }
             },
       merge: (base, ours, theirs) => {
         merges.push({ base, ours, theirs })
@@ -256,6 +260,56 @@ describe('createNoteSession', () => {
       { content: theirs, origin: 'external' },
       { content: merged, origin: 'saved' },
     ])
+  })
+
+  it('a save that beats the watcher event merges the change it would have overwritten', async () => {
+    const h = harness({ disk: 'morning\n' })
+    h.session.load()
+    await settled()
+
+    h.session.editorChanged('morning\nevening\n')
+    h.setDisk('morning\nafternoon\n') // a pull landed; no event has arrived yet
+    // Quit waits on exactly this promise, so the merge must land within it.
+    await h.session.flush()
+
+    expect(h.writes).toEqual([
+      { path: 'notes/a.md', contents: 'morning\nafternoon\nevening\n' },
+    ])
+    expect(h.applied.at(-1)).toBe('morning\nafternoon\nevening\n')
+    expect(h.session.isDirty()).toBe(false)
+
+    h.session.externalChanged() // the late event is our own echo by now
+    await settled()
+    expect(h.merges).toHaveLength(1)
+    expect(h.writes).toHaveLength(1)
+  })
+
+  it('a day another device created first is merged, not replaced', async () => {
+    const h = harness({
+      disk: null,
+      createIfMissing: true,
+      merge: async (_base, ours, theirs) => ({ kind: 'merged', content: theirs + ours }),
+    })
+    h.session.load()
+    await settled()
+
+    h.session.editorChanged('mine\n')
+    h.setDisk('theirs\n')
+    await h.session.flush()
+    expect(h.writes).toEqual([{ path: 'notes/a.md', contents: 'theirs\nmine\n' }])
+  })
+
+  it('a merge finishing after teardown saves without touching the editor', async () => {
+    const h = harness({ disk: 'a\n' })
+    h.session.load()
+    await settled()
+
+    h.session.editorChanged('a\nmine\n')
+    h.setDisk('a\ntheirs\n')
+    h.session.dispose()
+    await settled()
+    expect(h.writes).toEqual([{ path: 'notes/a.md', contents: 'a\ntheirs\nmine\n' }])
+    expect(h.applied).toEqual([])
   })
 
   it('an external change identical to the unsaved buffer settles clean without a write', async () => {

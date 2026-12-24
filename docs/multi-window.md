@@ -114,7 +114,7 @@ asymmetry is what each broadcast below exists to bridge.
 | `app:quit-requested` | the deferred-quit hook (`quit.rs`) | every window | Each window flushes its own dirty buffers, then confirms. |
 
 The write path that ties it together: a note window saves via the ordinary
-generation-pinned `note_write` → the watcher reports the file → the main
+generation-pinned `note_save` → the watcher reports the file → the main
 window indexes it → `index:written` broadcasts → other note windows refetch.
 A note-window edit is indistinguishable from an external edit by design; no
 new sync or indexing paths exist.

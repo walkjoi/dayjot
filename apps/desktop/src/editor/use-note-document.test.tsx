@@ -6,6 +6,11 @@ import { flushOpenDocuments } from './open-documents'
 import type { NoteEditorHandle } from './note-editor'
 import { useNoteDocument } from './use-note-document'
 
+/** The shell's reply to a landed write: `note_save` reports an outcome, `note_write` an mtime. */
+function writeReply(command: string): unknown {
+  return command === 'note_save' ? { kind: 'saved', modifiedMs: null } : null
+}
+
 let emitChange: ((payload: unknown) => void) | null = null
 const mockInvoke = vi.fn<(command: string, args: Record<string, unknown>) => Promise<unknown>>()
 
@@ -73,11 +78,11 @@ beforeEach(() => {
     if (command === 'note_read') {
       return disk
     }
-    if (command === 'note_write') {
+    if (command === 'note_save' || command === 'note_write') {
       const contents = (args as { contents: string }).contents
       disk = contents
       writes.push(contents)
-      return null
+      return writeReply(command)
     }
     if (command === 'note_merge_unsaved') {
       return fakeMergeReply(args)
@@ -110,10 +115,10 @@ function installGraphFake({ files, linkSources, resolveTitleTo }: GraphFakeOptio
       }
       return content
     }
-    if (command === 'note_write') {
+    if (command === 'note_save' || command === 'note_write') {
       const { path: writePath, contents } = args as { path: string; contents: string }
       files[writePath] = contents
-      return null
+      return writeReply(command)
     }
     if (command === 'db_query') {
       const sql = String((args as { sql: string }).sql)
@@ -733,10 +738,10 @@ describe('useNoteDocument', () => {
         if (command === 'note_read') {
           return disk
         }
-        if (command === 'note_write') {
+        if (command === 'note_save' || command === 'note_write') {
           disk = (args as { contents: string }).contents
           writes.push(disk)
-          return null
+          return writeReply(command)
         }
         if (command === 'note_merge_unsaved') {
           await new Promise<void>((resolve) => {
@@ -780,11 +785,11 @@ describe('useNoteDocument', () => {
         if (command === 'note_read') {
           return disk
         }
-        if (command === 'note_write') {
+        if (command === 'note_save' || command === 'note_write') {
           disk = (args as { contents: string }).contents
           writes.push(disk)
-          return new Promise<null>((resolve) => {
-            resolveWrite = () => resolve(null)
+          return new Promise<unknown>((resolve) => {
+            resolveWrite = () => resolve(writeReply(command))
           })
         }
         return null
@@ -822,16 +827,16 @@ describe('useNoteDocument', () => {
         if (command === 'note_read') {
           return disk
         }
-        if (command === 'note_write') {
+        if (command === 'note_save' || command === 'note_write') {
           disk = (args as { contents: string }).contents
           writes.push(disk)
           writeCount += 1
           if (writeCount === 1) {
-            return new Promise<null>((resolve) => {
-              resolveWrite = () => resolve(null)
+            return new Promise<unknown>((resolve) => {
+              resolveWrite = () => resolve(writeReply(command))
             })
           }
-          return null
+          return writeReply(command)
         }
         return null
       })
@@ -867,14 +872,14 @@ describe('useNoteDocument', () => {
         if (command === 'note_read') {
           return disk
         }
-        if (command === 'note_write') {
+        if (command === 'note_save' || command === 'note_write') {
           if (failNext) {
             failNext = false
             throw new Error('disk full')
           }
           disk = (args as { contents: string }).contents
           writes.push(disk)
-          return null
+          return writeReply(command)
         }
         return null
       })
@@ -905,10 +910,10 @@ describe('useNoteDocument', () => {
         if (command === 'note_read') {
           return disk
         }
-        if (command === 'note_write') {
+        if (command === 'note_save' || command === 'note_write') {
           const { path, contents } = args as { path: string; contents: string }
           written.push({ path, contents })
-          return null
+          return writeReply(command)
         }
         return null
       })
@@ -972,10 +977,10 @@ describe('useNoteDocument', () => {
         if (command === 'note_read') {
           throw { kind: 'notFound', message: 'missing' } // AppError shape
         }
-        if (command === 'note_write') {
+        if (command === 'note_save' || command === 'note_write') {
           disk = (args as { contents: string }).contents
           writes.push(disk)
-          return null
+          return writeReply(command)
         }
         return null
       })
@@ -1016,10 +1021,10 @@ describe('useNoteDocument', () => {
         if (command === 'note_read') {
           return disk
         }
-        if (command === 'note_write') {
+        if (command === 'note_save' || command === 'note_write') {
           const { contents, generation } = args as { contents: string; generation: number }
           written.push({ contents, generation })
-          return null
+          return writeReply(command)
         }
         return null
       })
