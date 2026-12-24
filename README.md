@@ -96,7 +96,7 @@ for the full privacy model.
 
 Prerequisites:
 
-- A recent stable [Rust toolchain](https://rustup.rs)
+- [Rust via rustup](https://rustup.rs) (the version is pinned in `rust-toolchain.toml`)
 - Node.js with [pnpm](https://pnpm.io) 10
 - Xcode Command Line Tools
 

@@ -1,6 +1,8 @@
-# The workspace needs rustc >= 1.95 (rusqlite_migration 2.6). This makes
-# rustup pick up-to-date stable inside the repo automatically — note a
-# RUSTUP_TOOLCHAIN environment variable still overrides this file, so unset
-# any stale pin from your shell.
+# Pinned so CI and local builds compile with the same Rust; bump it on purpose.
+# tauri-build 2.6.3 panics while staging the sidecars on CI's Rust 1.100.1, so
+# run the Rust CI job on a branch before moving this forward. The workspace
+# needs rustc >= 1.95 (rusqlite_migration 2.6). A RUSTUP_TOOLCHAIN environment
+# variable still overrides this file.
 [toolchain]
-channel = "stable"
+channel = "1.97.1"
+components = ["rustfmt", "clippy"]

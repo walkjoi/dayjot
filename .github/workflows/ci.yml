@@ -95,6 +95,8 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@4be7066ada62dd38de10e7b70166bc74ed198c30 # stable
         with:
+          # Keep in step with rust-toolchain.toml, which cargo follows.
+          toolchain: 1.97.1
           components: rustfmt, clippy
 
       - name: Cache cargo build
