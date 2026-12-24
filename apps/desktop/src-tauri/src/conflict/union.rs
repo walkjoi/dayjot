@@ -57,6 +57,17 @@ pub(super) fn append_union(first: &str, second: &str) -> Option<String> {
     Some(out)
 }
 
+/// True when `content` is `base` plus lines added after it (trailing blank
+/// lines of `base` don't count) — an append, not an edit.
+pub(super) fn appends_to(base: &str, content: &str) -> bool {
+    let mut base_lines: Vec<&str> = base.split('\n').collect();
+    while base_lines.last().is_some_and(|line| line.trim().is_empty()) {
+        base_lines.pop();
+    }
+    let lines: Vec<&str> = content.split('\n').collect();
+    lines.len() >= base_lines.len() && lines[..base_lines.len()] == base_lines[..]
+}
+
 /// Drop trailing blank pieces (the empty split artifact of a trailing newline
 /// plus any blank last lines) so tail comparison sees real content only.
 fn trim_trailing_blank<'a>(lines: &'a [&'a str]) -> &'a [&'a str] {

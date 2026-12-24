@@ -750,6 +750,46 @@ fn merge_refuses_to_overwrite_a_note_saved_after_the_cycle_commit() {
     assert_eq!(repo.state(), git2::RepositoryState::Clean);
 }
 
+/// The everyday two-Mac shape: each adds a line and sets its own metadata.
+#[test]
+fn additions_from_two_devices_merge_without_a_review() {
+    let fixture = fixture();
+    let root_a = &fixture.graph_a;
+    let root_b = synced_devices(&fixture);
+    let day = "daily/2026-10-16.md";
+    let base = read(root_a, day);
+    write(
+        &root_b,
+        day,
+        &format!("---\nperiod: true\n---\n{base}下午：买菜\n"),
+    );
+    commit_all(&root_b, "b", MAX_FILE_BYTES).unwrap();
+    assert!(push(&root_b, None).unwrap().pushed);
+    write(
+        root_a,
+        day,
+        &format!("---\nmood: 4\n---\n{base}晚上：跑步\n"),
+    );
+    commit_all(root_a, "a", MAX_FILE_BYTES).unwrap();
+    fetch(root_a, None).unwrap();
+
+    let merged = merge_remote(root_a).unwrap();
+    assert!(matches!(merged.kind, MergeKind::Merged), "{merged:?}");
+    assert!(merged.conflicted_paths.is_empty(), "{merged:?}");
+    let expected = format!("---\nmood: 4\nperiod: true\n---\n{base}下午：买菜\n晚上：跑步\n");
+    assert_eq!(read(root_a, day), expected);
+
+    // The merge commit holds the same bytes, and the other device pulls them.
+    assert!(!commit_all(root_a, "a", MAX_FILE_BYTES).unwrap().committed);
+    assert!(push(root_a, None).unwrap().pushed);
+    fetch(&root_b, None).unwrap();
+    assert!(matches!(
+        merge_remote(&root_b).unwrap().kind,
+        MergeKind::FastForward
+    ));
+    assert_eq!(read(&root_b, day), expected);
+}
+
 #[test]
 fn edit_vs_delete_keeps_the_edit() {
     let fixture = fixture();
