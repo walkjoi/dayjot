@@ -18,7 +18,11 @@ with the flag re-read from disk at call time, and it is covered by tests.
 - **What:** the whole graph as git commits — including notes marked `private: true`.
   The privacy flag blocks *services that read your content*; backup is your own
   repository, and excluding private notes from it would silently lose them.
-- **When:** after you connect, on the background backup cadence and on "Back up now".
+- **Readable by the host:** notes are pushed as plain text, not encrypted. That covers
+  private notes and any mood, weight or period day you logged. Anyone with
+  access to the repository, its host included, can read them.
+- **When:** after you connect: shortly after you edit, when the app launches or regains
+  focus, every five minutes while its window is visible, and on "Back up now".
 - GitHub sign-in uses the OAuth device flow against `github.com`; the token is stored
   in the OS keychain.
 
@@ -52,6 +56,16 @@ with the flag re-read from disk at call time, and it is covered by tests.
   once to scrape its title and meta description. That request goes to the site you
   captured — no other party — and sends no note content. A capture in a
   `private: true` daily note is skipped entirely.
+
+## Remote images and embeds (in notes that contain them)
+
+- **Where:** the site hosting the image; for an image link to a YouTube video or an
+  X/Twitter post, `www.youtube-nocookie.com` or `platform.twitter.com`.
+- **What:** an ordinary web request for that address, so the site learns your IP address
+  and that the image or post was opened. No note content is sent. This applies to
+  `private: true` notes too: the flag guards what a note says, not what it links to.
+- **When:** each time a note showing one is displayed. Pasted and dropped images are
+  saved to `assets/` and never load from the network.
 
 ## Apple Contacts (off by default)
 
@@ -96,6 +110,7 @@ The GitHub token lives in the **OS keychain only** — never in markdown, never 
 | --- | --- | --- | --- |
 | Backup | Your git repository | Yes — including private notes | Yes (needs connecting) |
 | Publish to gist | GitHub Gists | Yes — one note, you chose it; private notes refused | — (per-note command) |
+| Remote images and embeds | The site hosting them; YouTube; X/Twitter | No | No — loads with the note |
 | Capture page scrape | The site you captured | No | — (only after you capture) |
 | Update check | GitHub Releases | No | On in packaged builds |
 | Browser capture | Nowhere (local host on disk) | — (stays on your machine) | — (only when you capture) |

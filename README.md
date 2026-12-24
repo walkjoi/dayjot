@@ -2,7 +2,7 @@
 
 # DayJot
 
-Plain-file notes for Mac and iPhone: daily notes, wiki links, fast local
+Plain-file notes for Mac: daily notes, wiki links, fast local
 search, and private git sync over your own Markdown. No accounts, no AI.
 
 [![Release](https://img.shields.io/github/v/release/walkjoi/dayjot)](https://github.com/walkjoi/dayjot/releases/latest)
