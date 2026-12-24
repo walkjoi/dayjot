@@ -604,6 +604,35 @@ describe('frontmatter ownership (Plan 07b)', () => {
     expect(h.writes).toEqual([])
   })
 
+  it('commitFrontmatter undoes the patch and throws when the write fails', async () => {
+    const h = harness({ disk: '# Hello\n' })
+    h.session.load()
+    await settled()
+
+    h.failWrites('disk full')
+    await expect(h.session.commitFrontmatter({ private: true })).rejects.toThrow('disk full')
+    expect(h.session.content()).toBe('# Hello\n')
+    expect(h.snapshots.at(-1)).toMatchObject({ dirty: false, error: null })
+
+    // The flag reported as failed must not ride a later save.
+    h.failWrites(null)
+    h.session.editorChanged('# Hello again\n')
+    await settled()
+    expect(h.writes).toEqual([{ path: 'notes/a.md', contents: '# Hello again\n' }])
+  })
+
+  it('a failed commitFrontmatter keeps unsaved typing, still marked unsaved', async () => {
+    const h = harness({ disk: '# Hello\n' })
+    h.session.load()
+    await settled()
+
+    h.failWrites('disk full')
+    h.session.editorChanged('# Typed\n')
+    await expect(h.session.commitFrontmatter({ pinned: true })).rejects.toThrow('disk full')
+    expect(h.session.content()).toBe('# Typed\n')
+    expect(h.snapshots.at(-1)).toMatchObject({ dirty: true, error: 'disk full' })
+  })
+
   it('commitFrontmatter during a merge resolves once the patch has landed with it', async () => {
     const gate = gatedMerge()
     const h = harness({ disk: 'a\n', merge: gate.merge })

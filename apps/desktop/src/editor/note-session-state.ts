@@ -470,11 +470,30 @@ export function createNoteSession(options: NoteSessionOptions): NoteSession {
     if (io.write === null) {
       return false
     }
+    const previousHeader = header
     if (!updateFrontmatter(patch)) {
       return false
     }
+    const patchedHeader = header
     await flush()
-    return true
+    // A patch that changed nothing had nothing to land, so a failure to save
+    // other edits isn't this caller's.
+    if (error === null || patchedHeader === previousHeader) {
+      return true
+    }
+    // All-or-nothing, like the body edits: a flag the caller reports as failed
+    // must not land with a later save. Body edits typed meanwhile stay unsaved,
+    // and so keep showing the error.
+    const failure = error
+    if (header === patchedHeader) {
+      header = previousHeader
+      dirty = header + buffer !== disk
+      if (!dirty) {
+        error = null
+      }
+      emit()
+    }
+    throw new Error(failure)
   }
 
   const bodyEdits = createBodyEdits({

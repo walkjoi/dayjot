@@ -174,7 +174,8 @@ export interface NoteSession {
    * {@link NoteSession.updateFrontmatter}, but the patch **lands on disk now**:
    * a flush, which first merges any external change still pending, so the
    * patch rides the merged content. Same gating and false-return as
-   * `updateFrontmatter`.
+   * `updateFrontmatter`. When the write fails the patch is undone and the
+   * failure thrown, so a flag that never reached the file isn't reported as set.
    */
   commitFrontmatter: (patch: FrontmatterPatch) => Promise<boolean>
   /**
