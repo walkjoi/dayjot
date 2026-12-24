@@ -10,7 +10,6 @@ describe('settingsSchema', () => {
       editorBulletAfterHeading: true,
       editorSmoothCaretAnimation: true,
       editorTextSize: 14,
-      editorFont: 'wenkai',
       editorFullWidth: false,
       editorShowOutline: true,
       sidebarWidth: 260,
@@ -34,7 +33,6 @@ describe('settingsSchema', () => {
     expect(DEFAULT_SETTINGS.editorBulletAfterHeading).toBe(true)
     expect(DEFAULT_SETTINGS.editorSmoothCaretAnimation).toBe(true)
     expect(DEFAULT_SETTINGS.editorTextSize).toBe(14)
-    expect(DEFAULT_SETTINGS.editorFont).toBe('wenkai')
     expect(DEFAULT_SETTINGS.editorFullWidth).toBe(false)
     expect(DEFAULT_SETTINGS.editorShowOutline).toBe(true)
     expect(DEFAULT_SETTINGS.sidebarWidth).toBe(260)
@@ -80,13 +78,6 @@ describe('settingsSchema', () => {
     expect(settingsSchema.parse({ editorTextSize: 'small' }).editorTextSize).toBe(14)
     expect(settingsSchema.parse({ editorTextSize: 'medium' }).editorTextSize).toBe(16)
     expect(settingsSchema.parse({ editorTextSize: 'large' }).editorTextSize).toBe(18)
-    expect(settingsSchema.parse({ editorFont: 'wenkai' }).editorFont).toBe('wenkai')
-    expect(settingsSchema.parse({ editorFont: 'source-han-serif' }).editorFont).toBe(
-      'source-han-serif',
-    )
-    expect(settingsSchema.parse({ editorFont: 'literata' }).editorFont).toBe('literata')
-    expect(settingsSchema.parse({ editorFont: 'quattro' }).editorFont).toBe('quattro')
-    expect(settingsSchema.parse({ editorFont: 'inter' }).editorFont).toBe('inter')
     expect(settingsSchema.parse({ editorFullWidth: false }).editorFullWidth).toBe(false)
     expect(settingsSchema.parse({ editorFullWidth: true }).editorFullWidth).toBe(true)
     expect(settingsSchema.parse({ editorShowOutline: false }).editorShowOutline).toBe(false)
@@ -149,8 +140,6 @@ describe('settingsSchema', () => {
     expect(settingsSchema.parse({ editorTextSize: 3 }).editorTextSize).toBe(12)
     expect(settingsSchema.parse({ editorTextSize: 9000 }).editorTextSize).toBe(24)
     expect(settingsSchema.parse({ editorTextSize: 15.4 }).editorTextSize).toBe(15)
-    expect(settingsSchema.parse({ editorFont: 'comic-sans' }).editorFont).toBe('wenkai')
-    expect(settingsSchema.parse({ editorFont: 12 }).editorFont).toBe('wenkai')
     expect(settingsSchema.parse({ editorFullWidth: 'yes' }).editorFullWidth).toBe(false)
     expect(settingsSchema.parse({ editorFullWidth: 1 }).editorFullWidth).toBe(false)
     expect(settingsSchema.parse({ editorShowOutline: 'no' }).editorShowOutline).toBe(true)
@@ -203,7 +192,6 @@ describe('settingsSchema', () => {
       editorBulletAfterHeading: true,
       editorSmoothCaretAnimation: true,
       editorTextSize: 14,
-      editorFont: 'wenkai',
       editorFullWidth: false,
       editorShowOutline: true,
       sidebarWidth: 260,

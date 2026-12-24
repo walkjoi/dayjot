@@ -186,7 +186,6 @@ describe('SettingsScreen', () => {
           editorBulletAfterHeading: true,
           editorSmoothCaretAnimation: true,
           editorTextSize: 14,
-          editorFont: 'wenkai',
           editorFullWidth: false,
           editorShowOutline: true,
           sidebarWidth: 260,
@@ -233,7 +232,6 @@ describe('SettingsScreen', () => {
           editorBulletAfterHeading: true,
           editorSmoothCaretAnimation: true,
           editorTextSize: 15,
-          editorFont: 'wenkai',
           editorFullWidth: false,
           editorShowOutline: true,
           sidebarWidth: 260,
@@ -254,52 +252,6 @@ describe('SettingsScreen', () => {
       ]),
     )
     expect(screen.getByText('15 px')).toBeTruthy()
-  })
-
-  it('reflects the persisted note font', async () => {
-    stored = { editorFont: 'literata' }
-    renderScreen()
-    await waitFor(() => expect(radio(/literata/i).checked).toBe(true))
-    expect(radio(/wenkai/i).checked).toBe(false)
-  })
-
-  it('selecting a note font applies instantly and persists it', async () => {
-    renderScreen()
-    await waitFor(() => expect(radio(/wenkai/i).checked).toBe(true))
-
-    fireEvent.click(radio(/source han serif/i))
-
-    await waitFor(() =>
-      expect(saved).toEqual([
-        {
-          editorMarkdownSyntax: 'hide',
-          editorSpellCheck: true,
-          editorDefaultBullet: true,
-          editorBulletAfterHeading: true,
-          editorSmoothCaretAnimation: true,
-          editorTextSize: 14,
-          editorFont: 'source-han-serif',
-          editorFullWidth: false,
-          editorShowOutline: true,
-          sidebarWidth: 260,
-          contextSidebarWidth: 320,
-          timestampFormat: '- HH:mm ',
-          timestampKeybinding: 'Mod-Shift-t',
-          contactsEnabled: false,
-          theme: 'system',
-          timeFormat: '12h',
-          dateFormat: 'mdy',
-          weekStartDay: 'monday',
-          allNotesFilterTags: ['book', 'link', 'person'],
-          calendarEnabled: false,
-          calendarIds: [],
-          graphColors: {},
-          keepsakesGrouping: 'month',
-        },
-      ]),
-    )
-    expect(radio(/source han serif/i).checked).toBe(true)
-    expect(radio(/wenkai/i).checked).toBe(false)
   })
 
   it('enables full-width notes instantly and persists the preference', async () => {
@@ -338,7 +290,6 @@ describe('SettingsScreen', () => {
           editorBulletAfterHeading: true,
           editorSmoothCaretAnimation: true,
           editorTextSize: 14,
-          editorFont: 'wenkai',
           editorFullWidth: false,
           editorShowOutline: true,
           sidebarWidth: 260,
@@ -405,7 +356,6 @@ describe('SettingsScreen', () => {
           editorBulletAfterHeading: true,
           editorSmoothCaretAnimation: true,
           editorTextSize: 14,
-          editorFont: 'wenkai',
           editorFullWidth: false,
           editorShowOutline: true,
           sidebarWidth: 260,
@@ -451,7 +401,6 @@ describe('SettingsScreen', () => {
           editorBulletAfterHeading: false,
           editorSmoothCaretAnimation: true,
           editorTextSize: 14,
-          editorFont: 'wenkai',
           editorFullWidth: false,
           editorShowOutline: true,
           sidebarWidth: 260,
@@ -490,7 +439,6 @@ describe('SettingsScreen', () => {
           editorBulletAfterHeading: true,
           editorSmoothCaretAnimation: true,
           editorTextSize: 14,
-          editorFont: 'wenkai',
           editorFullWidth: false,
           editorShowOutline: true,
           sidebarWidth: 260,
@@ -542,7 +490,6 @@ describe('SettingsScreen', () => {
           editorBulletAfterHeading: true,
           editorSmoothCaretAnimation: true,
           editorTextSize: 14,
-          editorFont: 'wenkai',
           editorFullWidth: false,
           editorShowOutline: true,
           sidebarWidth: 260,
@@ -587,7 +534,6 @@ describe('SettingsScreen', () => {
           editorBulletAfterHeading: true,
           editorSmoothCaretAnimation: true,
           editorTextSize: 14,
-          editorFont: 'wenkai',
           editorFullWidth: false,
           editorShowOutline: true,
           sidebarWidth: 260,
@@ -638,7 +584,6 @@ describe('SettingsScreen', () => {
           editorBulletAfterHeading: true,
           editorSmoothCaretAnimation: true,
           editorTextSize: 14,
-          editorFont: 'wenkai',
           editorFullWidth: false,
           editorShowOutline: true,
           sidebarWidth: 260,
@@ -686,7 +631,6 @@ describe('SettingsScreen', () => {
           editorBulletAfterHeading: true,
           editorSmoothCaretAnimation: true,
           editorTextSize: 14,
-          editorFont: 'wenkai',
           editorFullWidth: false,
           editorShowOutline: true,
           sidebarWidth: 260,
@@ -725,7 +669,6 @@ describe('SettingsScreen', () => {
           editorBulletAfterHeading: true,
           editorSmoothCaretAnimation: true,
           editorTextSize: 14,
-          editorFont: 'wenkai',
           editorFullWidth: false,
           editorShowOutline: true,
           sidebarWidth: 260,
@@ -796,7 +739,6 @@ describe('SettingsScreen', () => {
           editorBulletAfterHeading: true,
           editorSmoothCaretAnimation: true,
           editorTextSize: 14,
-          editorFont: 'wenkai',
           editorFullWidth: false,
           editorShowOutline: true,
           sidebarWidth: 260,
