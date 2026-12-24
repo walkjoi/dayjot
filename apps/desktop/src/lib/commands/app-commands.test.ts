@@ -16,6 +16,8 @@ const randomNotePath = vi.hoisted(() => vi.fn())
 const rebuildIndex = vi.hoisted(() => vi.fn())
 const toggleNotePinned = vi.hoisted(() => vi.fn(async () => true))
 const toggleNotePrivate = vi.hoisted(() => vi.fn(async () => true))
+const offerGistUnpublish = vi.hoisted(() => vi.fn(async () => undefined))
+const runGistUnpublish = vi.hoisted(() => vi.fn(async () => true))
 const runCopyDeepLink = vi.hoisted(() => vi.fn(async () => undefined))
 const getNote = vi.hoisted(() => vi.fn<() => Promise<NoteRow | undefined>>(async () => undefined))
 const getPinnedNotes = vi.hoisted(() => vi.fn<() => Promise<PinnedNote[]>>(async () => []))
@@ -28,6 +30,11 @@ const startOperation = vi.hoisted(() =>
 )
 vi.mock('@/lib/note-pin', () => ({ toggleNotePinned }))
 vi.mock('@/lib/note-private', () => ({ toggleNotePrivate }))
+vi.mock('@/lib/note-gist', () => ({
+  runGistPublish: vi.fn(async () => null),
+  runGistUnpublish,
+  offerGistUnpublish,
+}))
 vi.mock('@/lib/note-deep-link', () => ({ runCopyDeepLink }))
 vi.mock('@/lib/windows/open-in-new-window', () => ({ openRouteInNewWindow }))
 vi.mock('@/lib/operations', async (importOriginal) => ({
@@ -289,6 +296,29 @@ describe('app commands', () => {
     await command('note.togglePrivate').run(context)
     expect(toggleNotePrivate).toHaveBeenCalledWith('notes/a.md', 7)
     expect(startOperation).not.toHaveBeenCalled()
+  })
+
+  it('note.togglePrivate offers to stop sharing when locking, never when unlocking', async () => {
+    offerGistUnpublish.mockClear()
+    const { context } = fakeContext({ route: () => ({ kind: 'note', path: 'notes/a.md' }) })
+    toggleNotePrivate.mockResolvedValueOnce(false)
+    await command('note.togglePrivate').run(context)
+    expect(offerGistUnpublish).not.toHaveBeenCalled()
+
+    toggleNotePrivate.mockResolvedValueOnce(true)
+    await command('note.togglePrivate').run(context)
+    expect(offerGistUnpublish).toHaveBeenCalledWith('notes/a.md', 7)
+  })
+
+  it('note.unpublishGist acts on the route note and no-ops without one', async () => {
+    runGistUnpublish.mockClear()
+    const { context: settings } = fakeContext({ notePath: () => null })
+    await command('note.unpublishGist').run(settings)
+    expect(runGistUnpublish).not.toHaveBeenCalled()
+
+    const { context } = fakeContext({ route: () => ({ kind: 'note', path: 'notes/a.md' }) })
+    await command('note.unpublishGist').run(context)
+    expect(runGistUnpublish).toHaveBeenCalledWith('notes/a.md', 7)
   })
 
   it('note.togglePrivate reports a failed lock as "Locking note"', async () => {

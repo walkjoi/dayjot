@@ -28,7 +28,9 @@ with the flag re-read from disk at call time, and it is covered by tests.
 - **What:** the body of the one note you publish, as a **secret** gist. Republishing
   updates the same gist. A note marked `private: true` is refused — the guard runs on
   the content actually being sent.
-- **When:** only when you run the Publish-to-gist command on a note.
+- **When:** only when you run the "Share with private link" command on a note.
+- **Undoing it:** "Stop sharing private link" deletes the gist. Marking a note
+  private doesn't delete a copy you already published; DayJot offers to.
 
 ## Browser capture (the Chrome extension)
 

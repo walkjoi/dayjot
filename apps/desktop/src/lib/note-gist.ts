@@ -108,12 +108,12 @@ export async function publishNoteToGist(path: string, generation: number): Promi
 
 /**
  * Delete the note's published GitHub Gist and remove the local `gist`
- * frontmatter block. A missing local block is already unpublished, so this is a
- * no-op. The local record is cleared before the remote delete, so a local write
+ * frontmatter block. Returns false, having done nothing, when the note has no
+ * such block. The local record is cleared before the remote delete, so a local write
  * failure cannot leave DayJot pointing at a dead link. If GitHub rejects the
  * delete, the local block is restored before the error is surfaced.
  */
-export async function unpublishNoteGist(path: string, generation: number): Promise<void> {
+export async function unpublishNoteGist(path: string, generation: number): Promise<boolean> {
   const source = await readNoteSource(path)
   const parsed = parseNote({ path, source })
   if (parsed.frontmatterWarning !== undefined) {
@@ -122,7 +122,7 @@ export async function unpublishNoteGist(path: string, generation: number): Promi
 
   const previous = parsed.frontmatter.gist
   if (previous === undefined) {
-    return
+    return false
   }
 
   const token = await getGithubToken(providerFetch)
@@ -137,6 +137,7 @@ export async function unpublishNoteGist(path: string, generation: number): Promi
     await commitNoteFrontmatter(path, { gist: previous }, generation)
     throw cause
   }
+  return true
 }
 
 /**
@@ -183,7 +184,8 @@ export async function runGistPublish(path: string, generation: number): Promise<
 }
 
 /**
- * The unpublish action as the sidebar runs it: delete the remote gist, clear
+ * The unpublish action as the ⌘K command and the {@link offerGistUnpublish}
+ * toast run it: delete the remote gist, clear
  * the local gist metadata, and hide the published URL optimistically while the
  * index catches up.
  */
@@ -194,7 +196,10 @@ export async function runGistUnpublish(path: string, generation: number): Promis
   try {
     const operation = startOperation('Unpublishing gist')
     try {
-      await unpublishNoteGist(path, generation)
+      if (!(await unpublishNoteGist(path, generation))) {
+        operation.warn('This note has no private link')
+        return false
+      }
     } catch (cause) {
       operation.fail(errorMessage(cause))
       return false
@@ -205,4 +210,26 @@ export async function runGistUnpublish(path: string, generation: number): Promis
   } finally {
     releaseGistOperation(path)
   }
+}
+
+/**
+ * Marking a note private stops future publishing, but a copy already published
+ * stays readable by anyone with its link. Say so, and offer to delete it. Does
+ * nothing for a note that was never published.
+ */
+export async function offerGistUnpublish(path: string, generation: number): Promise<void> {
+  const source = await readNoteSource(path)
+  if (parseNote({ path, source }).frontmatter.gist === undefined) {
+    return
+  }
+  const offer = startOperation('This note is still shared', {
+    action: {
+      label: 'Stop sharing',
+      run: async () => {
+        offer.dismiss()
+        await runGistUnpublish(path, generation)
+      },
+    },
+  })
+  offer.warn('Anyone with its private link can read the published copy.')
 }

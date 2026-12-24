@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { gistBodyHash, upsertFrontmatter } from '@dayjot/core'
 import type { NoteSession } from '@/editor/note-session'
+import type { OperationOptions } from '@/lib/operations'
 import { getNoteRowOverlay, resetNoteRowOverlays } from '@/hooks/note-row-overlay'
 
 const readNote = vi.hoisted(() => vi.fn<(path: string) => Promise<string>>())
@@ -12,8 +13,16 @@ const deleteGist = vi.hoisted(() => vi.fn(async () => {}))
 const openSession = vi.hoisted(() => vi.fn<(path: string) => NoteSession | null>(() => null))
 const operationDone = vi.hoisted(() => vi.fn())
 const operationFail = vi.hoisted(() => vi.fn())
+const operationWarn = vi.hoisted(() => vi.fn())
+const operationDismiss = vi.hoisted(() => vi.fn())
 const startOperation = vi.hoisted(() =>
-  vi.fn(() => ({ progress: vi.fn(), done: operationDone, fail: operationFail })),
+  vi.fn((_label: string, _options?: OperationOptions) => ({
+    progress: vi.fn(),
+    done: operationDone,
+    fail: operationFail,
+    warn: operationWarn,
+    dismiss: operationDismiss,
+  })),
 )
 
 vi.mock('@dayjot/core', async (importOriginal) => ({
@@ -28,7 +37,8 @@ vi.mock('@dayjot/core', async (importOriginal) => ({
 vi.mock('@/editor/open-documents', () => ({ openSession }))
 vi.mock('@/lib/operations', () => ({ startOperation }))
 
-const { publishNoteToGist, runGistPublish, runGistUnpublish, unpublishNoteGist } = await import('./note-gist')
+const { offerGistUnpublish, publishNoteToGist, runGistPublish, runGistUnpublish, unpublishNoteGist } =
+  await import('./note-gist')
 
 const PUBLISHED = { id: 'g1', htmlUrl: 'https://gist.github.com/alex/g1' }
 const BODY = '# A\n\nhello\n'
@@ -49,6 +59,8 @@ beforeEach(() => {
   startOperation.mockClear()
   operationDone.mockClear()
   operationFail.mockClear()
+  operationWarn.mockClear()
+  operationDismiss.mockClear()
   resetNoteRowOverlays()
 })
 
@@ -205,7 +217,7 @@ describe('publishNoteToGist', () => {
 describe('unpublishNoteGist', () => {
   it('deletes the existing gist and removes the frontmatter block', async () => {
     readNote.mockResolvedValue(REPUBLISH_SOURCE)
-    await expect(unpublishNoteGist('notes/a.md', 3)).resolves.toBeUndefined()
+    await expect(unpublishNoteGist('notes/a.md', 3)).resolves.toBe(true)
 
     expect(deleteGist).toHaveBeenCalledWith('tok', 'g0', expect.any(Function))
     expect(writeNote).toHaveBeenCalledWith('notes/a.md', BODY, 3)
@@ -354,6 +366,15 @@ describe('runGistUnpublish', () => {
     expect(getNoteRowOverlay('notes/a.md', 3)).toBeNull()
   })
 
+  it('says so when the note was never shared', async () => {
+    readNote.mockResolvedValue(BODY)
+
+    await expect(runGistUnpublish('notes/a.md', 3)).resolves.toBe(false)
+
+    expect(operationWarn).toHaveBeenCalledWith(expect.stringMatching(/no private link/i))
+    expect(getNoteRowOverlay('notes/a.md', 3)).toBeNull()
+  })
+
   it('blocks publish or update while an unpublish is in flight for the same note', async () => {
     let resolveDelete: () => void = () => {}
     let markDeleteStarted: () => void = () => {}
@@ -379,5 +400,24 @@ describe('runGistUnpublish', () => {
 
     resolveDelete()
     await expect(unpublish).resolves.toBe(true)
+  })
+})
+
+describe('offerGistUnpublish', () => {
+  it('stays quiet for a note that was never published', async () => {
+    readNote.mockResolvedValue(BODY)
+    await offerGistUnpublish('notes/a.md', 3)
+    expect(startOperation).not.toHaveBeenCalled()
+  })
+
+  it('offers to delete the published copy, even though the note is now private', async () => {
+    readNote.mockResolvedValue(upsertFrontmatter(REPUBLISH_SOURCE, { private: true }))
+    await offerGistUnpublish('notes/a.md', 3)
+    expect(operationWarn).toHaveBeenCalledWith(expect.stringMatching(/anyone with its private link/i))
+    expect(deleteGist).not.toHaveBeenCalled()
+
+    await startOperation.mock.calls[0]?.[1]?.action?.run()
+    expect(operationDismiss).toHaveBeenCalled()
+    expect(deleteGist).toHaveBeenCalledWith('tok', 'g0', expect.anything())
   })
 })
