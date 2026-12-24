@@ -144,3 +144,12 @@ export function highlightTitle(
     ...titleRecallRanges(title, query),
   ])
 }
+
+/** Mark every occurrence of each query term in a plain body excerpt. */
+export function highlightTerms(text: string, query: string): string {
+  const foldedText = foldWithSourceSpans(text)
+  return markRanges(
+    text,
+    titleRecallTerms(query).flatMap((term) => findRanges(foldedText, term.value, term.anywhere)),
+  )
+}
