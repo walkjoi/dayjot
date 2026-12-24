@@ -3,7 +3,12 @@ import { readNote, writeNote } from '../graph/commands'
 import { dailyPath } from '../graph/paths'
 import { hashContent } from '../indexing/hash'
 import { parseNote } from '../markdown/extract'
-import { parseFrontmatter, splitFrontmatter, upsertFrontmatter } from '../markdown/frontmatter'
+import {
+  isPrivateSource,
+  parseFrontmatter,
+  splitFrontmatter,
+  upsertFrontmatter,
+} from '../markdown/frontmatter'
 import type { CaptureIdentity } from './capture-identity'
 import {
   captureNoteMeta,
@@ -69,7 +74,7 @@ export async function readPendingCaptureSnapshot(
     body: split.body,
     bodyOffset: split.bodyOffset,
     title: parseNote({ path: identity.notePath, source }).title,
-    isPrivate: frontmatter.private,
+    isPrivate: isPrivateSource(source),
     meta,
   }
 }

@@ -529,6 +529,25 @@ fn show_resolves_by_title_and_alias_without_an_index() {
     }
 }
 
+/// A sync conflict inside the header makes its YAML unreadable; the note must
+/// stay private through every command that could print it.
+#[test]
+fn a_conflicted_private_note_stays_private() {
+    let fixture = graph();
+    let note = fixture.write_note("notes/a.md", "# Alpha\nsearchable text\n");
+    fixture.build_index();
+    let source = "---\n<<<<<<< this device\nprivate: true\nmood: 4\n=======\n\
+                  private: true\nmood: 2\n>>>>>>> other device\n---\n\
+                  # Alpha\nsearchable text\n";
+    fs::write(&note, source).unwrap();
+
+    let shown = dayjot(&fixture, &["show", "notes/a.md"]);
+    assert_eq!(shown.status.code(), Some(3));
+    assert_eq!(stdout(&shown), "");
+    let found = stdout(&dayjot(&fixture, &["search", "searchable"]));
+    assert!(!found.contains("notes/a.md"), "{found}");
+}
+
 #[test]
 fn show_blocks_a_private_note_even_when_the_index_says_public() {
     let fixture = graph();
