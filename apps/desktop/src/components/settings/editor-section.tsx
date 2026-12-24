@@ -95,7 +95,7 @@ export function EditorSection(): ReactElement {
         legend="Text size"
         description="The reading size of the note editor."
       >
-        <div className="mt-3 flex items-center gap-4">
+        <div className="mt-3 flex">
           <div
             role="group"
             aria-label="Text size"
@@ -130,17 +130,6 @@ export function EditorSection(): ReactElement {
               <Plus aria-hidden className="size-3.5" strokeWidth={1.75} />
             </button>
           </div>
-          {/* The choice previews itself: the sample reads in the note
-              font at the chosen size, exactly as the editor would. */}
-          <p
-            className="min-w-0 flex-1 truncate leading-normal"
-            style={{
-              fontFamily: 'var(--font-reading)',
-              fontSize: `${settings.editorTextSize}px`,
-            }}
-          >
-            晨间日记 · Morning notes
-          </p>
         </div>
       </SettingsField>
 
