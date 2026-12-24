@@ -60,6 +60,14 @@ export type ConnectExistingResult = 'connected' | 'needsPublicConfirm' | 'notFou
  */
 const RESUME_SYNC_DEDUPE_MS = 1500
 
+/**
+ * How often a window left open and visible pulls. Focus and visibility only
+ * fire when the user comes back, so without this a day left on screen never
+ * shows what another device wrote. Matches the engine's own ceiling on
+ * deferring a commit, so it adds no commits while the user types.
+ */
+const VISIBLE_PULL_INTERVAL_MS = 5 * 60_000
+
 export interface BackupControllerOptions {
   graph: GraphInfo
   /** The open index session's generation — index writes are pinned to it. */
@@ -75,8 +83,8 @@ export interface BackupControllerOptions {
  * the provider shrinks to a `useSyncExternalStore` shim.
  *
  * Owns: the connection probe, the sync engine, the watcher subscription that
- * feeds its debounce, the resume triggers (launch, window focus, visibility →
- * visible, and back-online pulls), the quit-commit hook, and the connect /
+ * feeds its debounce, the pull triggers (launch, window focus, visibility →
+ * visible, back online, and a timer while visible), the quit-commit hook, and the connect /
  * disconnect / sign-out / back-up-now actions.
  */
 export interface BackupController {
@@ -349,7 +357,13 @@ export function createBackupController(options: BackupControllerOptions): Backup
       window.addEventListener('focus', onResume)
       document.addEventListener('visibilitychange', onVisibilityChange)
       window.addEventListener('online', onOnline)
+      const visiblePull = setInterval(() => {
+        if (document.visibilityState === 'visible') {
+          void next.syncNow()
+        }
+      }, VISIBLE_PULL_INTERVAL_MS)
       domDisposers.push(
+        () => clearInterval(visiblePull),
         () => window.removeEventListener('focus', onResume),
         () => document.removeEventListener('visibilitychange', onVisibilityChange),
         () => window.removeEventListener('online', onOnline),

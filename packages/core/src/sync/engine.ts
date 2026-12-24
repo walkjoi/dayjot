@@ -17,7 +17,7 @@ import {
  * Invariants:
  * - **Never wedged.** Merges commit their conflicts (markers in the note), so
  *   a conflict pauses nothing; the indexer surfaces `Needs review` per note.
- * - **No write loops, no idle network.** Pull-applied file changes re-enter
+ * - **No write loops, no network from an echo.** Pull-applied file changes re-enter
  *   `noteChanged` via the watcher, but the next cycle finds nothing committed
  *   and nothing ahead and ends without touching the network.
  * - **Pulls never overwrite uncommitted notes.** Every merge is preceded
@@ -109,7 +109,7 @@ export interface SyncEngineOptions {
 export interface SyncEngine {
   /** Mark the graph dirty (watcher file-change event); debounced. */
   noteChanged(): void
-  /** Full cycle now — commit, pull/merge, push. For launch/focus/manual. */
+  /** Full cycle now — commit, pull/merge, push. For launch/focus/timer/manual. */
   syncNow(): Promise<void>
   /**
    * Abort the engine: cancel timers, suppress further status emissions, and
